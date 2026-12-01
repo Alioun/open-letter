@@ -32,7 +32,79 @@ const span = (from, through) => {
     : `${day(from)}, ${clock(from)} bis ${dayClock(through)}`;
 };
 
-export function HeldBanner({ queue, onOpen }) {
+// While every confirmation mail is held (server/hold-all.js): its cause, when
+// it ends by itself, and the button that ends it now.
+function HoldAllBanner({ queue, api, onOpen, onEnded }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const { holdAll } = queue;
+  async function end() {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await api("/api/admin/held/end-hold-all", {
+        method: "POST",
+      });
+      if (!response.ok) setError(await decisionError(response));
+    } catch {
+      setError(
+        "Der Server hat das Ende nicht bestätigt. Prüfe die Verbindung und lade die Seite neu.",
+      );
+    } finally {
+      setBusy(false);
+      onEnded();
+    }
+  }
+  return (
+    <section
+      className="admin-delivery-warning is-severe"
+      aria-label="Alle Bestätigungsmails angehalten"
+    >
+      <div className="admin-delivery-summary">
+        <p role="status">
+          <strong>Alle neuen Bestätigungsmails werden angehalten.</strong>{" "}
+          {count(holdAll.events, "Empfänger hat", "Empfänger haben")} innerhalb
+          einer Stunde „Nicht ich“ gemeldet. Vermutlich trägt jemand fremde
+          Adressen ein. Der Stopp endet von selbst am {dayClock(holdAll.endsAt)}
+          , 24 Stunden nach der letzten Meldung.
+          {queue.total > 0 &&
+            ` ${count(queue.total, "Bestätigungsmail wartet", "Bestätigungsmails warten")} auf deine Entscheidung.`}
+        </p>
+        <div className="held-banner-actions">
+          {queue.total > 0 && (
+            <Button
+              type="button"
+              className="admin-button admin-button--small"
+              onClick={onOpen}
+            >
+              Anmeldungen prüfen
+            </Button>
+          )}
+          <Button
+            type="button"
+            className="admin-button admin-button--quiet admin-button--small"
+            disabled={busy}
+            onClick={end}
+          >
+            {busy ? "Wird beendet…" : "Stopp beenden"}
+          </Button>
+        </div>
+      </div>
+      {error && <p role="alert">{error}</p>}
+    </section>
+  );
+}
+
+export function HeldBanner({ queue, api, onOpen, onEnded }) {
+  if (queue?.holdAll)
+    return (
+      <HoldAllBanner
+        queue={queue}
+        api={api}
+        onOpen={onOpen}
+        onEnded={onEnded}
+      />
+    );
   if (!queue?.total) return null;
   return (
     <section

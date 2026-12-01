@@ -97,6 +97,28 @@ function expiredHeldTile(expired) {
   };
 }
 
+// "Nicht ich" presses from confirmation mails: today's, and each day of the
+// sign-up log that had any.
+function notMeTile(days) {
+  if (!Array.isArray(days) || !days.length) return { value: "–" };
+  const today = days.at(-1).count;
+  const pressed = days.filter((day) => day.count);
+  if (!pressed.length)
+    return { value: "0", detail: `Keine in den letzten ${days.length} Tagen` };
+  const perDay = pressed
+    .map(
+      (day) =>
+        // A calendar day as YYYY-MM-DD, the same wherever the browser is.
+        `${new Date(day.day).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" })}: ${number(day.count)}`,
+    )
+    .join(" · ");
+  return {
+    value: number(today),
+    detail: `Letzte ${days.length} Tage: ${perDay}`,
+    tone: today ? "warning" : undefined,
+  };
+}
+
 function backupTile(read) {
   const backup = read.data;
   if (!backup)
@@ -154,6 +176,7 @@ export default function AdminOverview({
   const expiring = activity.data?.pendingExpiringSoon;
   const unmailed = unmailedTile(activity.data?.expiredUnmailed);
   const expiredHeld = expiredHeldTile(activity.data?.expiredHeld);
+  const notMe = notMeTile(activity.data?.notMe);
   return (
     <div className="admin-card overview">
       <div className="admin-card-header">
@@ -209,6 +232,12 @@ export default function AdminOverview({
           value={expiredHeld.value}
           detail={expiredHeld.detail}
           tone={expiredHeld.tone}
+        />
+        <Tile
+          label="„Nicht ich“ heute"
+          value={notMe.value}
+          detail={notMe.detail}
+          tone={notMe.tone}
         />
         <Tile
           label="Newsletter-Empfänger"

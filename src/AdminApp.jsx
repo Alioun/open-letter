@@ -1774,7 +1774,12 @@ export default function AdminApp() {
         status={emailStatus}
         onOpen={openEmailSettings}
       />
-      <HeldBanner queue={heldQueue.data} onOpen={openHeldReview} />
+      <HeldBanner
+        queue={heldQueue.data}
+        api={api}
+        onOpen={openHeldReview}
+        onEnded={reloadHeld}
+      />
 
       {tab === "overview" && (
         <section className="section">

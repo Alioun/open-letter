@@ -1263,6 +1263,12 @@ input[type="file"]::file-selector-button {
 }
 
 /* ---------- Zurückgehaltene Anmeldungen ---------- */
+.held-banner-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .held-lead {
   max-width: 68ch;
   margin: 0 0 16px;
