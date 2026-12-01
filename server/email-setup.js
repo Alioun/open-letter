@@ -81,8 +81,10 @@ const API = {
     }),
     messageId: (result) => result?.id,
   },
-  // Scaleway Transactional Email, which runs in fr-par only.
+  // Scaleway Transactional Email, which runs in fr-par only. Its terms allow
+  // no newsletters, so it never sends campaign mail.
   scaleway: {
+    campaign: false,
     base: "https://api.scaleway.com/transactional-email/v1alpha1/regions/fr-par/",
     fixed: {
       host: "api.scaleway.com",
@@ -120,33 +122,73 @@ const API = {
 const SMTP_ENV = { secret: "SMTP_PASS", user: "SMTP_USER" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// With no provider set, the credentials present choose one, and Scaleway
-// is the fallback.
-export function deploymentProfile(config, env = process.env) {
-  const smtp = config.email.smtp || {};
-  const host = nonempty(env.SMTP_HOST) || smtp.host || "";
+// The two sending profiles of a deployment, each kept in its own row of
+// email_configuration. Scaleway's policy forbids newsletters, so the
+// newsletter profile, which sends campaign mail, never uses Scaleway.
+export const PROFILE_KINDS = {
+  main: {
+    row: 1,
+    env: "",
+    providers: ["smtp", "mailbox.org", "resend", "scaleway"],
+    providerError:
+      "Wähle SMTP, mailbox.org, Resend oder Scaleway als Anbieter.",
+  },
+  newsletter: {
+    row: 2,
+    env: "CAMPAIGN_",
+    providers: ["smtp", "mailbox.org", "resend"],
+    providerError:
+      "Wähle SMTP, mailbox.org oder Resend als Anbieter. Scaleway versendet keine Newsletter.",
+  },
+};
+
+// With no provider set, the credentials present choose one. The main
+// profile falls back to Scaleway. The newsletter profile reads the same
+// names with the prefix CAMPAIGN_, borrows only the sender address from the
+// main profile, and is absent without credentials of its own.
+export function deploymentProfile(config, env = process.env, kind = "main") {
+  const main = kind === "main";
+  const own = main ? config.email : {};
+  const get = (name) => nonempty(env[`${PROFILE_KINDS[kind].env}${name}`]);
+  const smtp = own.smtp || {};
+  const host = get("SMTP_HOST") || smtp.host || "";
   const provider =
-    nonempty(env.EMAIL_PROVIDER) ||
-    config.email.provider ||
-    (nonempty(env.RESEND_API_KEY) ? "resend" : host ? "smtp" : "scaleway");
+    get("EMAIL_PROVIDER") ||
+    own.provider ||
+    (get("RESEND_API_KEY")
+      ? "resend"
+      : host
+        ? "smtp"
+        : main
+          ? "scaleway"
+          : null);
+  if (!main && !PROFILE_KINDS[kind].providers.includes(provider)) {
+    if (provider)
+      console.warn(
+        `[email] CAMPAIGN_EMAIL_PROVIDER=${provider} is not allowed for the newsletter profile; it stays unset`,
+      );
+    return null;
+  }
   const api = API[provider];
   const names = api?.env || SMTP_ENV;
   return {
     provider,
     from:
+      get("EMAIL_FROM") ||
+      get("RESEND_FROM") ||
       nonempty(env.EMAIL_FROM) ||
       nonempty(env.RESEND_FROM) ||
       config.email.from ||
       "",
     host,
-    port: Number(nonempty(env.SMTP_PORT) || smtp.port || 587),
-    secure: nonempty(env.SMTP_SECURE)
-      ? ["true", "1"].includes(env.SMTP_SECURE)
+    port: Number(get("SMTP_PORT") || smtp.port || 587),
+    secure: get("SMTP_SECURE")
+      ? ["true", "1"].includes(get("SMTP_SECURE"))
       : Boolean(smtp.secure),
-    user: nonempty(env[names.user]) || "",
-    secret: nonempty(env[names.secret]) || "",
-    processor: config.email.processor || api?.fixed.processor || provider,
-    region: config.email.region || api?.fixed.region || "",
+    user: get(names.user) || "",
+    secret: get(names.secret) || "",
+    processor: own.processor || api?.fixed.processor || provider,
+    region: own.region || api?.fixed.region || "",
     revision: 0,
   };
 }
@@ -162,7 +204,7 @@ function complete(p) {
   );
 }
 
-export function cleanProfile(input, previous) {
+export function cleanProfile(input, previous, kind = "main") {
   if (!input || typeof input !== "object")
     throw new ValidationError("Das Versandprofil ist ungültig.");
   const p = {
@@ -178,10 +220,8 @@ export function cleanProfile(input, previous) {
     region: String(input.region || "").trim(),
     secret: input.secret || "",
   };
-  if (!["smtp", "mailbox.org", "resend", "scaleway"].includes(p.provider))
-    throw new ValidationError(
-      "Wähle SMTP, mailbox.org, Resend oder Scaleway als Anbieter.",
-    );
+  if (!PROFILE_KINDS[kind].providers.includes(p.provider))
+    throw new ValidationError(PROFILE_KINDS[kind].providerError);
   if (!SENDER.test(p.from))
     throw new ValidationError("Gib eine gültige Absenderadresse ein.");
   if (p.provider === "mailbox.org") {
@@ -372,6 +412,35 @@ async function apiRequest(p, path, data, key) {
   return result;
 }
 
+// Databases from before the newsletter profile allow the main profile's row
+// only. SQLite cannot change a CHECK in place, so the table is copied.
+async function allowNewsletterRow(connection) {
+  const table = await connection
+    .query(
+      "SELECT sql FROM sqlite_master WHERE type='table' AND name='email_configuration'",
+    )
+    .get();
+  if (!table.sql.includes("CHECK (id = 1)")) return;
+  await connection.transaction(
+    async () => {
+      await connection.run(`
+        CREATE TABLE email_configuration_next (
+          id INTEGER PRIMARY KEY CHECK (id IN (1, 2)),
+          revision INTEGER NOT NULL,
+          source TEXT NOT NULL,
+          active TEXT,
+          candidate TEXT,
+          state TEXT NOT NULL DEFAULT '{}'
+        );
+        INSERT INTO email_configuration_next SELECT id,revision,source,active,candidate,state FROM email_configuration;
+        DROP TABLE email_configuration;
+        ALTER TABLE email_configuration_next RENAME TO email_configuration;
+      `);
+    },
+    { immediate: true },
+  );
+}
+
 function safeProfile(p) {
   if (!p) return null;
   const { secret, ...rest } = p;
@@ -386,20 +455,27 @@ export async function createEmailManager(
     request = apiRequest,
     onActivate = () => {},
     sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    kind = "main",
+    env = process.env,
+    // The delivery scopes being sent right now. Both profiles share one set,
+    // so a mail that one profile is sending is not sent again by the other.
+    inFlight = new Set(),
   } = {},
 ) {
   await connection.run(
     readFileSync(new URL("../db/publishing.sql", import.meta.url), "utf8"),
   );
+  await allowNewsletterRow(connection);
+  const { row: id } = PROFILE_KINDS[kind];
   const legacyAttempts = await ensureEmailAttemptSubjects(connection);
   if (legacyAttempts.unmatched)
     console.warn(
       `[email] ${legacyAttempts.unmatched} legacy attempts have no recoverable subject; retained until their original retention deadline`,
     );
-  const deployment = deploymentProfile(config);
+  const deployment = deploymentProfile(config, env, kind);
   const row = await connection
-    .query("SELECT * FROM email_configuration WHERE id=1")
-    .get();
+    .query("SELECT * FROM email_configuration WHERE id=?")
+    .get(id);
   let state = row
     ? {
         revision: row.revision,
@@ -410,16 +486,22 @@ export async function createEmailManager(
       }
     : {
         revision: 0,
-        source: "deployment",
+        source: deployment ? "deployment" : "admin",
         active: deployment,
         candidate: null,
-        ready: complete(deployment),
+        ready: Boolean(deployment && complete(deployment)),
         retired: [],
       };
-  if (state.source === "deployment") {
-    state.active = deployment;
-    if (!complete(deployment)) state.ready = false;
-  }
+  // A newsletter profile whose environment names were removed is gone, and
+  // a deployment profile that lost a field stops sending.
+  if (state.source === "deployment")
+    state = deployment
+      ? {
+          ...state,
+          active: deployment,
+          ready: state.ready && complete(deployment),
+        }
+      : { ...state, source: "admin", active: null, ready: false };
   const restored = await connection
     .query("SELECT value FROM app_settings WHERE key='email:restored'")
     .get();
@@ -440,7 +522,6 @@ export async function createEmailManager(
   }
   let serial = Promise.resolve();
   const transports = new Map();
-  const inFlight = new Set();
   let waitingTransactional = 0;
   const locked = (fn) => {
     const next = serial.then(fn);
@@ -475,9 +556,10 @@ export async function createEmailManager(
     const { revision, source, active, candidate, ...details } = next;
     await connection
       .query(
-        "INSERT INTO email_configuration /* public-neutral */ (id,revision,source,active,candidate,state) VALUES (1,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,source=excluded.source,active=excluded.active,candidate=excluded.candidate,state=excluded.state",
+        "INSERT INTO email_configuration /* public-neutral */ (id,revision,source,active,candidate,state) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,source=excluded.source,active=excluded.active,candidate=excluded.candidate,state=excluded.state",
       )
       .run(
+        id,
         revision,
         source,
         JSON.stringify(active),
@@ -554,7 +636,7 @@ export async function createEmailManager(
           );
         const candidate = takeOver
           ? { ...deployment }
-          : cleanProfile(input, state.candidate || state.active);
+          : cleanProfile(input, state.candidate || state.active, kind);
         candidate.revision = state.revision + 1;
         await persist({
           ...state,
@@ -608,7 +690,7 @@ export async function createEmailManager(
               },
           setupFailure: failure,
           // A working test of the active profile ends its current failure.
-          ...(!failure && identity(p) === identity(state.active)
+          ...(!failure && state.active && identity(p) === identity(state.active)
             ? { failure: null }
             : {}),
         });
@@ -719,6 +801,20 @@ export async function createEmailManager(
                 if (attempt?.status === "delivered") return 0;
                 if (inFlight.has(scope))
                   throw new DeliveryDeferred("delivery-in-progress", 5);
+                // An unclear attempt of the other profile is that profile's
+                // to settle: sending it here would reach a second provider.
+                // Attempts from before the newsletter profile are the main's.
+                const own =
+                  attempt && (attempt.profile_kind ?? "main") === kind;
+                if (
+                  attempt &&
+                  !own &&
+                  ["attempting", "unresolved"].includes(attempt.status)
+                )
+                  throw new DeliveryDeferred(
+                    "provider-reconciliation-required",
+                    3600,
+                  );
                 // A dropped connection leaves it open whether the provider took
                 // the message. A transactional mail is sent again: a second
                 // confirmation mail is harmless, a missing one loses the
@@ -735,7 +831,7 @@ export async function createEmailManager(
                     "provider-reconciliation-required",
                     3600,
                   );
-                profile = attempt
+                profile = own
                   ? [state.active, ...(state.retired || [])].find(
                       (p) =>
                         p?.revision === attempt.profile_revision &&
@@ -747,6 +843,14 @@ export async function createEmailManager(
                     "provider-reconciliation-required",
                     3600,
                   );
+                // Checked on the profile that sends, under the lock, so an
+                // admin who activates Scaleway meanwhile cannot route a
+                // campaign mail through it.
+                if (
+                  priority === "campaign" &&
+                  API[profile.provider]?.campaign === false
+                )
+                  throw new DeliveryDeferred("newsletter-profile-missing", 300);
                 const now = Date.now();
                 const account = accountKey(profile);
                 const quota = await connection
@@ -779,12 +883,13 @@ export async function createEmailManager(
                   const at = new Date().toISOString();
                   await connection
                     .query(
-                      "INSERT INTO email_attempts /* public-neutral */ (scope,profile_revision,provider,status,correlation_id,updated_at,subject_hmac,created_at) VALUES (?,?,?,'attempting',?,?,?,?)",
+                      "INSERT INTO email_attempts /* public-neutral */ (scope,profile_revision,provider,profile_kind,status,correlation_id,updated_at,subject_hmac,created_at) VALUES (?,?,?,?,'attempting',?,?,?,?)",
                     )
                     .run(
                       scope,
                       profile.revision,
                       profile.provider,
+                      kind,
                       attempt.correlation_id,
                       at,
                       emailHmac(payload.to),
@@ -793,11 +898,12 @@ export async function createEmailManager(
                 } else {
                   await connection
                     .query(
-                      "UPDATE email_attempts /* public-neutral */ SET status='attempting',profile_revision=?,provider=?,updated_at=? WHERE scope=?",
+                      "UPDATE email_attempts /* public-neutral */ SET status='attempting',profile_revision=?,provider=?,profile_kind=?,updated_at=? WHERE scope=?",
                     )
                     .run(
                       profile.revision,
                       profile.provider,
+                      kind,
                       new Date().toISOString(),
                       scope,
                     );
@@ -1038,4 +1144,41 @@ export async function createEmailManager(
   if (restored && state.restoreMarker === restored.value) await persist(state);
   if (state.ready) await wakeWaitingEmails();
   return manager;
+}
+
+// Every mail goes out through this. It decides which profile sends campaign
+// mail: the newsletter profile once one is active, else the main profile
+// unless that is Scaleway, else none, and then campaign mail waits.
+export function createMailer(main, newsletter) {
+  function campaignManager() {
+    if (newsletter.status.active) return newsletter;
+    if (API[main.status.active?.provider]?.campaign === false) return null;
+    return main;
+  }
+  return {
+    main,
+    newsletter,
+    // Which profile sends campaign mail, and whether it can send now.
+    get campaign() {
+      const manager = campaignManager();
+      if (!manager) return null;
+      const { processor, region, ready } = manager.facts;
+      return {
+        profile: manager === newsletter ? "newsletter" : "main",
+        processor,
+        region,
+        ready,
+      };
+    },
+    get facts() {
+      return { ...main.facts, campaign: this.campaign };
+    },
+    async send(payload, options = {}) {
+      if (options.priority !== "campaign") return main.send(payload, options);
+      const manager = campaignManager();
+      if (!manager)
+        throw new DeliveryDeferred("newsletter-profile-missing", 300);
+      return manager.send(payload, options);
+    },
+  };
 }

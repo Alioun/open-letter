@@ -2117,14 +2117,16 @@ const SignForm = memo(function SignForm({
             </span>
           </label>
         )}
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={newsletter}
-            onChange={(e) => setNewsletter(e.target.checked)}
-          />
-          <span>{cfg.ui.signForm.newsletterLabel}</span>
-        </label>
+        {cfg.email?.campaign !== null && (
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={newsletter}
+              onChange={(e) => setNewsletter(e.target.checked)}
+            />
+            <span>{cfg.ui.signForm.newsletterLabel}</span>
+          </label>
+        )}
         {INVITES && (
           <label className="check">
             <input

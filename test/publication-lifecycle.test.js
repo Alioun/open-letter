@@ -43,7 +43,7 @@ function productionPrepare() {
     configFromDocument,
     generateOg,
     assetPath,
-    emailManager: { facts: {} },
+    mailer: { facts: {} },
     BASE_URL: "https://publication.invalid",
     documentHtml: () => "<!doctype html><html></html>",
     frontend: { entries: {} },

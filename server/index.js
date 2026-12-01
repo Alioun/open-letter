@@ -25,7 +25,11 @@ import {
   memoryTemplate,
   memoryTemplates,
 } from "./template-snapshot.js";
-import { createEmailManager, deliveryContext } from "./email-setup.js";
+import {
+  createEmailManager,
+  createMailer,
+  deliveryContext,
+} from "./email-setup.js";
 import {
   checkMailboxDns,
   dnsInstructions,
@@ -766,6 +770,14 @@ function mailDelay() {
   return emailManager.status.ready ? {} : { emailDelayed: true };
 }
 
+// Scaleway sends no newsletters, so a deployment on Scaleway needs a
+// newsletter profile before any campaign or meeting mailing.
+const NO_CAMPAIGN_PROFILE =
+  "Richte zuerst in den Einstellungen den Newsletter-Versand ein. Scaleway versendet keine Newsletter und Rundmails.";
+function campaignMailRefused() {
+  return mailer.campaign ? null : json({ error: NO_CAMPAIGN_PROFILE }, 409);
+}
+
 // A mail the team sends one person by hand: never to a blocked mailbox, and
 // at most once per ADMIN_MAIL_PAUSE_MS, so repeated clicks cannot flood
 // anyone's inbox.
@@ -1310,16 +1322,21 @@ await assetConnection.run(
 );
 const assetLifecycle = await createAssetLifecycle(assetConnection);
 let publications;
+const sendsInFlight = new Set();
 const emailManager = await createEmailManager(emailConnection, cfg, {
-  onActivate() {
-    refreshEmailFacts();
-  },
+  onActivate: () => refreshEmailFacts(),
+  inFlight: sendsInFlight,
 });
-installEmailManager(emailManager);
+const newsletterEmail = await createEmailManager(emailConnection, cfg, {
+  kind: "newsletter",
+  onActivate: () => refreshEmailFacts(),
+  inFlight: sendsInFlight,
+});
+const mailer = createMailer(emailManager, newsletterEmail);
+installEmailManager(mailer);
 function refreshEmailFacts() {
   if (!publications) return;
-  for (const l of LANGUAGES)
-    Object.assign(configFor(l).email, emailManager.facts);
+  for (const l of LANGUAGES) Object.assign(configFor(l).email, mailer.facts);
   // HTML is derived from the current publication and current protected email facts.
   rebuildHtml(publications.current);
 }
@@ -1371,7 +1388,7 @@ publications = await createPublicationStore(publicationConnection, {
     const configs = {};
     const generatedAssets = [];
     for (const l of LANGUAGES) {
-      const config = configFromDocument(document, l, emailManager.facts);
+      const config = configFromDocument(document, l, mailer.facts);
       const text =
         document.metadata[l]?.imageText ||
         (config.features.successMode
@@ -1410,7 +1427,7 @@ publications = await createPublicationStore(publicationConnection, {
   },
   onSwap(snapshot) {
     for (const l of LANGUAGES) {
-      Object.assign(snapshot.configs[l].email, emailManager.facts);
+      Object.assign(snapshot.configs[l].email, mailer.facts);
       Object.assign(configFor(l), snapshot.configs[l]);
     }
     rebuildHtml(snapshot);
@@ -1947,61 +1964,51 @@ const server = Bun.serve(
             json({
               ...(await emailManager.diagnostics()),
               jobs: durableWork.status,
+              newsletter: newsletterEmail.status,
+              campaign: mailer.campaign,
             }),
           );
         },
         POST(req) {
           return adminJson(req, async () => {
             const body = await parseJsonBody(req);
-            let result;
-            if (body.action === "takeover")
-              result = await emailManager.save(
-                null,
-                body.expectedRevision,
-                true,
-              );
-            else if (body.action === "save")
-              result = await emailManager.save(
-                body.profile,
-                body.expectedRevision,
-              );
-            else if (body.action === "test")
-              result = await emailManager.test(
-                body.expectedRevision,
-                body.recipient,
-              );
-            else if (body.action === "receipt")
-              result = await emailManager.confirmReceipt(
-                body.expectedRevision,
-                body.testId,
-              );
-            else if (body.action === "activate")
-              result = await emailManager.activate(body.expectedRevision);
-            else if (body.action === "reconcile")
-              result = await emailManager.reconcile(
-                body.scope,
-                body.resolution,
-                body.expectedRevision,
-              );
-            else if (body.action === "reconcile-all")
-              result = await emailManager.reconcileAll(
-                body.resolution,
-                body.expectedRevision,
-              );
-            else if (body.action === "requeue-failed") {
-              // The job handler skips mail that went out meanwhile or whose
-              // signature is already confirmed or expired.
-              await requeueDeadJobs("emails", EMAIL_JOB_TTL_S);
-              result = await emailManager.diagnostics();
-            } else return json({ error: "Unknown action" }, 400);
+            // The setup steps act on one profile. Reconciling and requeueing
+            // act on every mail, so they belong to the main card.
+            const newsletter = body.kind === "newsletter";
+            const manager = newsletter ? newsletterEmail : emailManager;
+            const revision = body.expectedRevision;
+            const actions = {
+              takeover: () => manager.save(null, revision, true),
+              save: () => manager.save(body.profile, revision),
+              test: () => manager.test(revision, body.recipient),
+              receipt: () => manager.confirmReceipt(revision, body.testId),
+              activate: () => manager.activate(revision),
+              ...(!newsletter && {
+                reconcile: () =>
+                  emailManager.reconcile(body.scope, body.resolution, revision),
+                "reconcile-all": () =>
+                  emailManager.reconcileAll(body.resolution, revision),
+                // The job handler skips mail that went out meanwhile or whose
+                // signature is already confirmed or expired.
+                "requeue-failed": async () => {
+                  await requeueDeadJobs("emails", EMAIL_JOB_TTL_S);
+                  return emailManager.diagnostics();
+                },
+              }),
+            };
+            if (!Object.hasOwn(actions, body.action))
+              return json({ error: "Unknown action" }, 400);
+            const result = await actions[body.action]();
             if (["save", "takeover", "activate"].includes(body.action))
-              await recordAdminAction("settings.email");
+              await recordAdminAction(
+                newsletter ? "settings.newsletter-email" : "settings.email",
+              );
             else if (["reconcile", "reconcile-all"].includes(body.action))
               await recordAdminAction("email.reconcile");
             else if (body.action === "requeue-failed")
               await recordAdminAction("email.requeue-failed");
             refreshEmailFacts();
-            return json(result);
+            return json({ ...result, campaign: mailer.campaign });
           });
         },
       },
@@ -2408,7 +2415,9 @@ const server = Bun.serve(
             const signerFunction = SIGNER_FUNCTION_ENABLED
               ? sanitize(body.signerFunction || "", SIGNER_DETAIL_LIMIT)
               : "";
-            const newsletter = Boolean(body.newsletter);
+            // Nobody can be offered a newsletter that nothing can send.
+            const newsletter =
+              Boolean(body.newsletter) && Boolean(mailer.campaign);
             const showPublicly = body.agree === true;
             const showSignerDetails =
               cfg.features.publicSignerDetails &&
@@ -3437,6 +3446,8 @@ const server = Bun.serve(
           return adminJson(req, async () => {
             if (bodyTooLarge(req))
               return json({ error: "Die Anfrage ist zu groß." }, 413);
+            const refused = campaignMailRefused();
+            if (refused) return refused;
             const body = await parseJsonBody(req);
             if (
               typeof body.request_key !== "string" ||
@@ -3704,6 +3715,8 @@ const server = Bun.serve(
         async POST(req) {
           return adminJson(req, async () => {
             if (!durableWork.status.ready) throw new JobsUnavailable();
+            const refused = campaignMailRefused();
+            if (refused) return refused;
             const ok = await retryAbortedCampaign(parseInt(req.params.id, 10));
             if (!ok) {
               return json(
@@ -4623,16 +4636,18 @@ const server = Bun.serve(
                 }),
               });
             } else {
+              const refused = campaignMailRefused();
+              if (refused) return refused;
               const payload = await buildZoomMailPayload(
                 kind,
                 { name: "Test-Empfänger", email: to },
                 "test",
                 cfg,
               );
-              await sendRenderedEmail({
-                ...payload,
-                subject: `[TEST] ${payload.subject}`,
-              });
+              await dispatchEmail(
+                { ...payload, subject: `[TEST] ${payload.subject}` },
+                { priority: "campaign" },
+              );
             }
             return json({ ok: true });
           });
@@ -4670,6 +4685,8 @@ const server = Bun.serve(
           return adminJson(req, async () => {
             if (bodyTooLarge(req))
               return json({ error: "Die Anfrage ist zu groß." }, 413);
+            const refused = campaignMailRefused();
+            if (refused) return refused;
             const body = await parseJsonBody(req);
             const to = String(body.to || "").trim();
             const templateId = parseInt(body.template_id, 10);
@@ -4772,13 +4789,16 @@ const server = Bun.serve(
               String(body.subject || template.subject || ""),
               vars,
             );
-            const testUnsubHeaders = buildUnsubscribeHeaders(optOutUrl);
-            await sendRenderedEmail({
-              to,
-              subject: `[TEST] ${subject}`,
-              html,
-              headers: testUnsubHeaders,
-            });
+            // A test goes out through the profile that sends the campaign.
+            await dispatchEmail(
+              {
+                to,
+                subject: `[TEST] ${subject}`,
+                html,
+                headers: buildUnsubscribeHeaders(optOutUrl),
+              },
+              { priority: "campaign" },
+            );
             return json({ ok: true });
           });
         },
@@ -5163,6 +5183,7 @@ async function handleMaintenanceJob({ task }) {
     await deleteExpiredDeletionRequests();
     await deleteOldDeliveries();
     await emailManager.purge();
+    await newsletterEmail.purge();
     if (statistics) await statistics.purge();
     await deleteExpiredZoomPending();
     await purgeOldErasureLog(

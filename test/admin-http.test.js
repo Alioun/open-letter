@@ -23,7 +23,16 @@ describe("admin routes on a working server", () => {
   let token;
   beforeAll(async () => {
     server = await startAdminServer({
-      env: { TRUST_PROXY: "true", HEALTH_TOKEN },
+      env: {
+        TRUST_PROXY: "true",
+        HEALTH_TOKEN,
+        // The main profile falls back to Scaleway, which sends no
+        // campaigns, so scheduling one needs a newsletter profile. Nothing
+        // here is due, so nothing reaches this host.
+        CAMPAIGN_SMTP_HOST: "127.0.0.1",
+        CAMPAIGN_SMTP_USER: "news@example.org",
+        CAMPAIGN_SMTP_PASS: "http-fixture-campaign-password",
+      },
     });
     token = await server.login(from("203.0.113.1"));
   }, BOOT_TIMEOUT);

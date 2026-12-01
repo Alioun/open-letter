@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS publication_assets (
   height INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS email_configuration (
-  id INTEGER PRIMARY KEY CHECK (id = 1),
+  id INTEGER PRIMARY KEY CHECK (id IN (1, 2)),
   revision INTEGER NOT NULL,
   source TEXT NOT NULL,
   active TEXT,
@@ -28,7 +28,8 @@ CREATE TABLE IF NOT EXISTS email_attempts (
   created_at TEXT,
   updated_at TEXT NOT NULL,
   diagnostic TEXT,
-  provider_message_id TEXT
+  provider_message_id TEXT,
+  profile_kind TEXT
 );
 CREATE TABLE IF NOT EXISTS email_quota (
   account TEXT PRIMARY KEY,

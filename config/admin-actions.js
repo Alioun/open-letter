@@ -41,6 +41,7 @@ export const ADMIN_ACTIONS = {
   "settings.statistics": "Statistik-Einstellungen gespeichert",
   "settings.email": "E-Mail-Einstellungen geändert",
   "settings.abuse": "Schutz vor Missbrauch geändert",
+  "settings.newsletter-email": "Newsletter-Versand geändert",
   "email.reconcile": "Unklare Zustellungen abgeschlossen",
   "email.requeue-failed": "Fehlgeschlagene E-Mails erneut eingereiht",
   "session.logout-everywhere": "Alle Sitzungen beendet",

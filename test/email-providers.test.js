@@ -328,22 +328,15 @@ test("a rejected TEM key pauses sending", async () => {
   expect(manager.status.ready).toBe(false);
 });
 
-test("an unclear TEM campaign send waits for the admin, since TEM has no idempotency key", async () => {
+test("TEM never takes a campaign mail, since Scaleway's terms allow no newsletters", async () => {
   const manager = await activeManager();
-  answer = () => {
-    throw new TypeError("connection lost");
-  };
-  const send = () =>
+  const sent = requests.length;
+  await expect(
     manager.send(
       { to: "person@example.org", subject: "Hallo", html: "<p>x</p>" },
-      { scope: "campaign-unclear", priority: "campaign" },
-    );
-  await expect(send()).rejects.toThrow("temporary-delivery");
-  await connection.query("UPDATE email_quota SET next_at=0").run();
-  const sent = requests.length;
-  await expect(send()).rejects.toMatchObject({
-    message: "provider-reconciliation-required",
-  });
+      { scope: "campaign-on-tem", priority: "campaign" },
+    ),
+  ).rejects.toMatchObject({ message: "newsletter-profile-missing" });
   expect(requests.length).toBe(sent);
 });
 

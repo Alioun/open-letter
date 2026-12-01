@@ -86,6 +86,9 @@ export function publicConfig(config) {
     processor: config.email.processor,
     region: config.email.region,
     ready: config.email.ready,
+    // Who sends campaign mail, for the privacy text. Null when nobody can,
+    // and then the form asks for no newsletter.
+    campaign: config.email.campaign ?? null,
   };
   return copy;
 }
