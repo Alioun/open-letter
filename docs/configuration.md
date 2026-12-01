@@ -8,25 +8,25 @@ After the first publication, the database supplies published content and templat
 
 ## Letter config
 
-| Key                     | Purpose                                                                                                                               |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `brand`                 | Name, wordmark, language, and locale.                                                                                                 |
-| `theme`                 | Colors, fonts, spacing, borders, and shadows. See below.                                                                              |
-| `meta`                  | Page title, descriptions, canonical URL, social metadata, favicon, JSON-LD `schemaAbout`, and optional external `analytics` settings. |
-| `privacy`               | Retention periods and link lifetimes. The server enforces them and the privacy policy quotes them.                                    |
-| `abuse`                 | Limits on sign-ups and their confirmation mails, and the freemail list. See [sign-up limits](security.md#sign-up-limits).             |
-| `hero`                  | Optional kicker, headline lines, optional description and artwork, buttons, counter labels, and initial `milestones`.                 |
-| `nav`, `navCta`, `list` | Navigation items, main navigation button, and signer-list heading.                                                                    |
-| `sign`                  | Heading, participation criteria, privacy note, form copy, and optional field definitions.                                             |
-| `footer`, `legal`       | Footer, contact, responsible entity, address, and legal notice.                                                                       |
-| `email`                 | Sender, signoff, provider, SMTP defaults, provider retention, pacing, and initial templates.                                          |
-| `pages`                 | Copy for confirmation, deletion, and meeting pages. Defaults are in `server/pages.js`.                                                |
-| `features`              | Optional modules listed below.                                                                                                        |
-| `ui`                    | Other public interface copy, including server messages under `ui.server`. Language defaults are in `config/ui.js`.                    |
-| `invite`                | Invitation copy and private statistics rules. Defaults are in `config/invite.js`.                                                     |
-| `zoom`                  | Meeting label, date, and duration when `features.zoomEvent` is enabled.                                                               |
-| `languages`, `i18n`     | Enabled languages and overrides when `features.multiLanguage` is enabled.                                                             |
-| `previousDefaults`      | Earlier texts of this file by copy path, for a site that started on an earlier version. See [changed defaults](#changed-defaults).    |
+| Key                     | Purpose                                                                                                                                                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `brand`                 | Name, wordmark, language, and locale.                                                                                                                                                                                                      |
+| `theme`                 | Colors, fonts, spacing, borders, and shadows. See below.                                                                                                                                                                                   |
+| `meta`                  | Page title, descriptions, canonical URL, social metadata, favicon, JSON-LD `schemaAbout`, and optional external `analytics` settings.                                                                                                      |
+| `privacy`               | Retention periods and link lifetimes. The server enforces them and the privacy policy quotes them.                                                                                                                                         |
+| `abuse`                 | Limits on sign-ups and their confirmation mails, the freemail list, and `alertTo`, the address of the hourly alert mail about held sign-ups. `alertTo` defaults to `legal.contactEmail`. See [sign-up limits](security.md#sign-up-limits). |
+| `hero`                  | Optional kicker, headline lines, optional description and artwork, buttons, counter labels, and initial `milestones`.                                                                                                                      |
+| `nav`, `navCta`, `list` | Navigation items, main navigation button, and signer-list heading.                                                                                                                                                                         |
+| `sign`                  | Heading, participation criteria, privacy note, form copy, and optional field definitions.                                                                                                                                                  |
+| `footer`, `legal`       | Footer, contact, responsible entity, address, and legal notice.                                                                                                                                                                            |
+| `email`                 | Sender, signoff, provider, SMTP defaults, provider retention, pacing, and initial templates.                                                                                                                                               |
+| `pages`                 | Copy for confirmation, deletion, and meeting pages. Defaults are in `server/pages.js`.                                                                                                                                                     |
+| `features`              | Optional modules listed below.                                                                                                                                                                                                             |
+| `ui`                    | Other public interface copy, including server messages under `ui.server`. Language defaults are in `config/ui.js`.                                                                                                                         |
+| `invite`                | Invitation copy and private statistics rules. Defaults are in `config/invite.js`.                                                                                                                                                          |
+| `zoom`                  | Meeting label, date, and duration when `features.zoomEvent` is enabled.                                                                                                                                                                    |
+| `languages`, `i18n`     | Enabled languages and overrides when `features.multiLanguage` is enabled.                                                                                                                                                                  |
+| `previousDefaults`      | Earlier texts of this file by copy path, for a site that started on an earlier version. See [changed defaults](#changed-defaults).                                                                                                         |
 
 `legal.privacyHtml` replaces the default privacy policy with your own, as HTML. The server completes it as it completes a policy a team wrote in the admin. It adds the paragraphs on blocked addresses, the admin log, first signers added by hand, and the sign-up log, and the statements about the optional fields of the form, as far as your policy lacks them. A new site stores your policy with these additions. A site whose team has not edited the policy follows the config when you change the policy or the form. The additions are German or English, as the next paragraph says, so state `legal.privacyLanguage` with a policy in another language than the letter's.
 
