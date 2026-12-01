@@ -284,6 +284,12 @@ import {
   noteHoldAllAlerted,
 } from "./hold-all.js";
 import { applyFeedback, purgeFeedbackEvents } from "./feedback.js";
+import {
+  campaignsPaused,
+  endCampaignPause,
+  getCampaignPause,
+  recordListUnsubscribe,
+} from "./campaign-pause.js";
 import { createWebhookHandlers } from "./webhook-routes.js";
 import {
   discardHeldGroup,
@@ -1411,18 +1417,30 @@ await assetConnection.run(
 const assetLifecycle = await createAssetLifecycle(assetConnection);
 let publications;
 const sendsInFlight = new Set();
+// An early complaint about a confirmation mail that started a hold-all
+// (server/feedback.js) queues the hold-all's alert.
+const queueHoldAllAlert = () =>
+  enqueueJob(
+    "maintenance",
+    { task: "hold-all-alert" },
+    { maxAttempts: 5, expires: HOLD_ALL_ALERT_EXPIRES_S },
+  );
 const emailManager = await createEmailManager(emailConnection, cfg, {
   onActivate: () => refreshEmailFacts(),
   inFlight: sendsInFlight,
   webhookBase: BASE_URL,
+  onHoldAllStarted: queueHoldAllAlert,
 });
 const newsletterEmail = await createEmailManager(emailConnection, cfg, {
   kind: "newsletter",
   onActivate: () => refreshEmailFacts(),
   inFlight: sendsInFlight,
   webhookBase: BASE_URL,
+  onHoldAllStarted: queueHoldAllAlert,
 });
-const mailer = createMailer(emailManager, newsletterEmail);
+const mailer = createMailer(emailManager, newsletterEmail, {
+  campaignsPaused: (connection = sqlDb) => campaignsPaused(connection),
+});
 installEmailManager(mailer);
 const webhooks = createWebhookHandlers({
   managers: [emailManager, newsletterEmail],
@@ -2111,6 +2129,7 @@ const server = Bun.serve(
               jobs: durableWork.status,
               newsletter: newsletterEmail.status,
               campaign: mailer.campaign,
+              campaignPause: await campaignPauseStatus(),
             }),
           );
         },
@@ -2158,6 +2177,25 @@ const server = Bun.serve(
             refreshEmailFacts();
             return json({ ...result, campaign: mailer.campaign });
           });
+        },
+      },
+      // Ends the campaign pause (server/campaign-pause.js).
+      "/api/admin/email/end-campaign-pause": {
+        async POST(req) {
+          return adminJson(req, () =>
+            sqlDb.transaction(
+              async () => {
+                if (!(await endCampaignPause(sqlDb)))
+                  return json(
+                    { error: "Kampagnen sind gerade nicht pausiert." },
+                    409,
+                  );
+                await recordAdminAction("email.end-campaign-pause", {});
+                return json({ ok: true });
+              },
+              { immediate: true },
+            ),
+          );
         },
       },
       "/api/admin/email/dns": {
@@ -3145,8 +3183,15 @@ const server = Bun.serve(
           const blocked = denyRate(req, "unsub", 120, 15 * 60 * 1000);
           if (blocked) return blocked;
           try {
-            const ok = await optOutNewsletter(req.params.token);
-            if (!ok) return json({ ok: false }, 404);
+            const outcome = await sqlDb.transaction(
+              async () => {
+                const outcome = await optOutNewsletter(req.params.token);
+                if (outcome?.optedOut) await noteListUnsubscribe("campaign");
+                return outcome;
+              },
+              { immediate: true },
+            );
+            if (!outcome) return json({ ok: false }, 404);
             return json({ ok: true });
           } catch (err) {
             console.error("POST /api/unsubscribe/opt-out error:", err);
@@ -3457,7 +3502,17 @@ const server = Bun.serve(
           const blocked = denyRate(req, "unsub", 120, 15 * 60 * 1000);
           if (blocked) return blocked;
           try {
-            await deleteZoomRegistrationByUnsubscribeToken(req.params.token);
+            await sqlDb.transaction(
+              async () => {
+                if (
+                  await deleteZoomRegistrationByUnsubscribeToken(
+                    req.params.token,
+                  )
+                )
+                  await noteListUnsubscribe("meeting");
+              },
+              { immediate: true },
+            );
             return json({ ok: true });
           } catch (err) {
             console.error("POST /api/zoom-abmelden/opt-out error:", err);
@@ -5589,7 +5644,9 @@ async function sendHeldAlert() {
 // may start the hold-all, whose alert then goes out.
 async function applyFeedbackEvent(event) {
   await durableWork.run(async () => {
-    const { holdAllStarted } = await applyFeedback(sqlDb, event);
+    const { holdAllStarted, pauseStarted } = await applyFeedback(sqlDb, event);
+    if (pauseStarted)
+      console.warn("[feedback] campaign and meeting mailings paused");
     if (holdAllStarted)
       await enqueueJob(
         "maintenance",
@@ -5597,6 +5654,36 @@ async function applyFeedbackEvent(event) {
         { maxAttempts: 5, expires: HOLD_ALL_ALERT_EXPIRES_S },
       );
   });
+}
+
+// A one-click List-Unsubscribe (RFC 8058) on a campaign or meeting mail that
+// ended a subscription just now, in the transaction that ended it. It counts
+// as a complaint when the provider that sends those reports none. A link
+// posted again ends nothing and counts nothing.
+async function noteListUnsubscribe(mailKind) {
+  const started = await recordListUnsubscribe(
+    sqlDb,
+    { provider: mailer.campaign?.provider ?? null, mailKind },
+    new Date(),
+  );
+  if (started) console.warn("[feedback] campaign and meeting mailings paused");
+}
+
+// The campaign pause for the admin, each bounce cause with the subject of
+// the campaign it names.
+async function campaignPauseStatus() {
+  const pause = await getCampaignPause(sqlDb);
+  for (const cause of pause?.causes ?? []) {
+    const id = /^campaign:(\d+)$/.exec(cause.mailing ?? "")?.[1];
+    if (id)
+      cause.subject =
+        (
+          await sqlDb
+            .query("SELECT subject FROM campaigns WHERE id = ?")
+            .get(Number(id))
+        )?.subject ?? null;
+  }
+  return pause;
 }
 
 async function handleWebhook(req, provider) {

@@ -257,17 +257,32 @@ CREATE INDEX IF NOT EXISTS idx_signup_log_at ON signup_log (at);
 -- hard bounce or complaint, kept FEEDBACK_RETENTION_MS. The provider's event
 -- id drops a delivery the provider repeats. No address: `mail_kind` and
 -- `mailing` come from the send attempt the event names, and the campaign
--- pause (server/campaign-pause.js) counts the rows.
+-- pause (server/campaign-pause.js) counts the rows. An event that came
+-- before its attempt held the provider's id keeps that id in
+-- `pending_message_id` until the attempt stores it, for at most
+-- EARLY_FEEDBACK_MS. An early complaint keeps the mailbox's block key
+-- (`pending_subject`, the HMAC the erasure log keys by) and its registrable
+-- domain for as long: its mail's kind decides its lasting effect, and the
+-- mail service sends the mailbox nothing meanwhile.
 CREATE TABLE IF NOT EXISTS feedback_events (
-  event_id   TEXT PRIMARY KEY,
-  provider   TEXT NOT NULL,
-  kind       TEXT NOT NULL,
-  mail_kind  TEXT,
-  mailing    TEXT,
-  at         TEXT NOT NULL
+  event_id           TEXT PRIMARY KEY,
+  provider           TEXT NOT NULL,
+  kind               TEXT NOT NULL,
+  mail_kind          TEXT,
+  mailing            TEXT,
+  pending_message_id TEXT,
+  pending_subject    TEXT,
+  pending_domain     TEXT,
+  at                 TEXT NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_feedback_events_kind ON feedback_events (kind, at);
+CREATE INDEX IF NOT EXISTS idx_feedback_events_pending
+  ON feedback_events (pending_message_id)
+  WHERE pending_message_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_feedback_events_pending_subject
+  ON feedback_events (pending_subject)
+  WHERE pending_subject IS NOT NULL;
 
 -- Bot-check answers already used (server/bot-check.js): a proof-of-work
 -- challenge's nonce or a hash of a Turnstile token, kept until the answer

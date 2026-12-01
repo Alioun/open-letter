@@ -66,8 +66,7 @@ function signed(body, id) {
     "svix-signature": `v1,${signature}`,
   };
 }
-const count = async (sql) =>
-  (await server.sql((db) => db.query(sql).get())).n;
+const count = async (sql) => (await server.sql((db) => db.query(sql).get())).n;
 
 test("a signed complaint about a confirmation mail blocks the address, an unsigned one does nothing", async () => {
   const before = await emailStatus();
@@ -148,3 +147,45 @@ test("a signed complaint about a confirmation mail blocks the address, an unsign
   ).toBe(1);
   expect((await emailStatus()).feedback.webhook.lastEventAt).toBeString();
 }, 120_000);
+
+test("the admin sees the campaign pause and can end only one that is on", async () => {
+  expect((await emailStatus()).campaignPause).toBeNull();
+  expect((await emailStatus()).campaign.provider).toBe("resend");
+  const notOn = await server.request("/api/admin/email/end-campaign-pause", {
+    token,
+    method: "POST",
+    body: {},
+  });
+  expect(notOn.status).toBe(409);
+  await server.sql((db) =>
+    db
+      .query(
+        `INSERT INTO app_settings (key, value) VALUES ('feedback:campaign-pause', ?)`,
+      )
+      .run(
+        JSON.stringify({
+          complaints: {
+            startedAt: new Date().toISOString(),
+            lastEventAt: new Date().toISOString(),
+            complaints: 3,
+            sent: 120,
+          },
+        }),
+      ),
+  );
+  expect((await emailStatus()).campaignPause.causes).toMatchObject([
+    { cause: "complaints", complaints: 3, sent: 120 },
+  ]);
+  const ended = await server.request("/api/admin/email/end-campaign-pause", {
+    token,
+    method: "POST",
+    body: {},
+  });
+  expect(ended.status).toBe(200);
+  expect((await emailStatus()).campaignPause).toBeNull();
+  expect(
+    await count(
+      "SELECT COUNT(*) AS n FROM admin_actions WHERE action = 'email.end-campaign-pause'",
+    ),
+  ).toBe(1);
+}, 60_000);

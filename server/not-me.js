@@ -71,25 +71,24 @@ export function notMeLink(baseUrl, email, lang) {
 // durableWork.run. A mailbox blocked already logs and counts nothing.
 // Returns whether this press blocked it and whether it started a hold-all.
 // A provider's complaint about a confirmation mail (server/feedback.js) does
-// the same and logs `complaint`, with the domain of the `address` it names.
+// the same and logs `complaint`, with the domain of the `address` it names,
+// or the `domain` kept for it, on the caller's `connection`.
 export async function pressNotMe(
   subject,
   now = new Date(),
-  { event = "not-me", address = null } = {},
+  { event = "not-me", address = null, domain = null, connection = db } = {},
 ) {
-  const pending = await discardPendingSignups(db, subject);
-  await recordErasureHmac(db, subject, DISCARD_PENDING, now);
-  const blocked = await db
+  const pending = await discardPendingSignups(connection, subject);
+  await recordErasureHmac(connection, subject, DISCARD_PENDING, now);
+  const blocked = await connection
     .query(`SELECT 1 FROM erasure_log WHERE email_hmac = ? AND kind = ?`)
     .get(subject, BLOCK_SIGNING);
   if (blocked) return { blocked: false, holdAllStarted: false };
-  await recordErasureHmac(db, subject, BLOCK_SIGNING, now);
+  await recordErasureHmac(connection, subject, BLOCK_SIGNING, now);
   const known = address || pending[0]?.email;
-  const domain = known
-    ? registrableDomain(known.slice(known.lastIndexOf("@") + 1))
-    : null;
-  const { settings } = await getAbuseSettings(db);
-  await recordSignupEvent(db, {
+  domain ??= known ? mailboxDomain(known) : null;
+  const { settings } = await getAbuseSettings(connection);
+  await recordSignupEvent(connection, {
     event,
     domain,
     freemail: Boolean(domain) && settings.freemail.includes(domain),
@@ -97,6 +96,10 @@ export async function pressNotMe(
   });
   return {
     blocked: true,
-    holdAllStarted: (await noteHoldAllEvent(db, now)) === "started",
+    holdAllStarted: (await noteHoldAllEvent(connection, now)) === "started",
   };
 }
+
+// The registrable domain of `address`, as the sign-up log keeps it.
+export const mailboxDomain = (address) =>
+  registrableDomain(address.slice(address.lastIndexOf("@") + 1));

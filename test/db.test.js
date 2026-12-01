@@ -1064,7 +1064,7 @@ describe("unsubscribe tokens: stable, opt-out never expires", () => {
     const second = await q.issueUnsubscribeToken(s.id); // newsletter B
     expect(second).toBe(first);
     expect(await q.issueUnsubscribeTokenByEmail(s.email)).toBe(first); // e.g. request-deletion
-    expect(await q.optOutNewsletter(first)).toBe(true);
+    expect(await q.optOutNewsletter(first)).toEqual({ optedOut: true });
   });
 
   test("issuing re-stamps the edit window without changing the token", async () => {
@@ -1078,7 +1078,10 @@ describe("unsubscribe tokens: stable, opt-out never expires", () => {
   test("one-click opt-out works after 120 days and keeps the token", async () => {
     const s = await addVerifiedSigner({ newsletter: 1 });
     await setUnsubToken(s.id, "opt-tok", 120);
-    expect(await q.optOutNewsletter("opt-tok")).toBe(true);
+    expect(await q.optOutNewsletter("opt-tok")).toEqual({ optedOut: true });
+    // Posted again, the link ends nothing.
+    expect(await q.optOutNewsletter("opt-tok")).toEqual({ optedOut: false });
+    expect(await q.optOutNewsletter("no-such-tok")).toBeNull();
     const row = await db
       .query("SELECT newsletter, unsubscribe_token FROM signers WHERE id=?")
       .get(s.id);

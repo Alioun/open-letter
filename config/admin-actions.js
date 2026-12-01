@@ -48,6 +48,7 @@ export const ADMIN_ACTIONS = {
   "email.reconcile": "Unklare Zustellungen abgeschlossen",
   "email.requeue-failed": "Fehlgeschlagene E-Mails erneut eingereiht",
   "email.webhook": "Rückmeldungen des Mail-Anbieters eingerichtet",
+  "email.end-campaign-pause": "Pause der Kampagnen beendet",
   "session.logout-everywhere": "Alle Sitzungen beendet",
 };
 

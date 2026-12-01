@@ -12,11 +12,13 @@ import {
 import { ensureEmailAttemptSubjects } from "../db/email-attempts.js";
 import {
   applyFeedback,
+  isUndeliverable,
   normalizeResend,
   normalizeScaleway,
   purgeFeedbackEvents,
 } from "../server/feedback.js";
 import { getHoldAll } from "../server/hold-all.js";
+import { getCampaignPause } from "../server/campaign-pause.js";
 import { createEmailManager } from "../server/email-setup.js";
 import cfg from "../config/letter.config.js";
 import resendBounced from "./fixtures/feedback/resend-bounced.json";
@@ -236,9 +238,14 @@ test("a complaint about a campaign mail ends the subscription and stops all mail
 });
 
 test("a complaint whose mail is unknown stops all mail to the address", async () => {
+  const now = new Date();
   await apply(
     event({ kind: "complaint", messageId: "gone", address: "karl@partei.de" }),
+    now,
   );
+  expect(await isUndeliverable(db, "karl@partei.de")).toBe(true);
+  // After the wait for its mail, the block is lasting.
+  await purgeFeedbackEvents(db, new Date(now.getTime() + 2 * 3600_000));
   expect(await entry("karl@partei.de", UNDELIVERABLE)).toBeTruthy();
   expect(
     await db.query(`SELECT mail_kind FROM feedback_events`).get(),
@@ -264,6 +271,8 @@ test("the undeliverable entry outlives the erasure log's retention, the feedback
 });
 
 test("the mail service sends nothing to an undeliverable mailbox and records each mail's kind", async () => {
+  // Another test file in the same run may have left a stored profile.
+  await db.run("DELETE FROM email_configuration; DELETE FROM email_quota");
   const requests = [];
   const ready = await createEmailManager(db, cfg, {
     request: async (p, path, data) => {
@@ -346,4 +355,353 @@ test("a block that comes while a mail waits for its quota stops that mail", asyn
     ).n,
   ).toBe(0);
   await db.run("DELETE FROM email_configuration; DELETE FROM email_quota");
+});
+
+test("a bounce that comes before the send answers finds its campaign once the answer does", async () => {
+  await db.run(
+    "DELETE FROM email_configuration; DELETE FROM email_quota; DELETE FROM mailing_deliveries; DELETE FROM app_settings WHERE key = 'feedback:campaign-pause'",
+  );
+  // Ten mails of the campaign went out: one bounce is over its 4 %.
+  for (let i = 1; i <= 10; i++)
+    await db
+      .query(
+        `INSERT INTO mailing_deliveries (mailing, email, sent_at) VALUES (?, ?, ?)`,
+      )
+      .run("campaign:5", `r${i}@verein.de`, new Date().toISOString());
+  const bounce = event({ address: "rosa@verein.de", messageId: "re-early" });
+  const manager = await createEmailManager(db, cfg, {
+    // The provider reports the bounce before its answer to the send.
+    request: async () => {
+      await apply(bounce);
+      return { id: "re-early" };
+    },
+    env: {
+      EMAIL_PROVIDER: "resend",
+      RESEND_API_KEY: "fixture-key",
+      EMAIL_FROM: "Brief <brief@example.org>",
+    },
+  });
+  await manager.send(
+    { to: "rosa@verein.de", subject: "Hallo", html: "<p>Hallo</p>" },
+    { priority: "campaign", mailKind: "campaign", mailing: "campaign:5" },
+  );
+  expect(await entry("rosa@verein.de", UNDELIVERABLE)).toBeTruthy();
+  expect(
+    await db
+      .query(`SELECT mail_kind, mailing, pending_message_id FROM feedback_events`)
+      .all(),
+  ).toEqual([
+    { mail_kind: "campaign", mailing: "campaign:5", pending_message_id: null },
+  ]);
+  expect((await getCampaignPause(db)).causes).toMatchObject([
+    { cause: "bounces", mailing: "campaign:5", bounces: 1, sent: 10 },
+  ]);
+  // The provider's retry of the same event changes nothing.
+  expect((await apply(bounce)).applied).toBe(false);
+  expect(
+    (await db.query(`SELECT COUNT(*) AS n FROM feedback_events`).get()).n,
+  ).toBe(1);
+  await db.run(
+    "DELETE FROM email_configuration; DELETE FROM mailing_deliveries; DELETE FROM app_settings WHERE key = 'feedback:campaign-pause'",
+  );
+});
+
+test("an event stops waiting for its mail after an hour", async () => {
+  const now = new Date();
+  await apply(
+    event({
+      kind: "complaint",
+      messageId: "re-lost",
+      address: "karl@verein.de",
+    }),
+    new Date(now.getTime() - 2 * 3600_000),
+  );
+  // While the complaint waits, the mailbox gets no mail, but no lasting block.
+  expect(await isUndeliverable(db, "karl@verein.de")).toBe(true);
+  expect(await entry("karl@verein.de", UNDELIVERABLE)).toBeFalsy();
+  await apply(
+    event({ messageId: "re-never" }),
+    new Date(now.getTime() - 2 * 3600_000),
+  );
+  await apply(event({ messageId: "re-soon" }), now);
+  await purgeFeedbackEvents(db, now);
+  expect(
+    await db
+      .query(
+        `SELECT pending_message_id FROM feedback_events ORDER BY pending_message_id`,
+      )
+      .all(),
+  ).toEqual([
+    { pending_message_id: null },
+    { pending_message_id: null },
+    { pending_message_id: "re-soon" },
+  ]);
+  // A complaint whose mail stays unknown blocks the mailbox for good.
+  expect(await entry("karl@verein.de", UNDELIVERABLE)).toBeTruthy();
+  expect(
+    await db
+      .query(
+        `SELECT COUNT(*) AS n FROM feedback_events WHERE pending_subject IS NOT NULL`,
+      )
+      .get(),
+  ).toEqual({ n: 0 });
+});
+
+const resendEnv = {
+  EMAIL_PROVIDER: "resend",
+  RESEND_API_KEY: "fixture-key",
+  EMAIL_FROM: "Brief <brief@example.org>",
+};
+const hallo = (to) => ({ to, subject: "Hallo", html: "<p>Hallo</p>" });
+
+test("a complaint that comes before the send answers presses „Nicht ich“ once its mail is a confirmation mail", async () => {
+  await db.run("DELETE FROM email_configuration; DELETE FROM email_quota");
+  let complaint;
+  let alerts = 0;
+  let id = 0;
+  const manager = await createEmailManager(db, cfg, {
+    request: async () => {
+      await apply(complaint);
+      return { id: complaint.messageId };
+    },
+    env: resendEnv,
+    onHoldAllStarted: () => alerts++,
+  });
+  for (const name of ["rosa", "karl", "clara"]) {
+    await pending(`${name}@verein.de`);
+    complaint = event({
+      kind: "complaint",
+      messageId: `early-${++id}`,
+      address: `${name}@verein.de`,
+    });
+    await manager.send(hallo(`${name}@verein.de`), {
+      mailKind: "verification",
+    });
+    expect(await entry(`${name}@verein.de`, BLOCK_SIGNING)).toBeTruthy();
+    // Like a press, it leaves no lasting mail block behind.
+    expect(await entry(`${name}@verein.de`, UNDELIVERABLE)).toBeFalsy();
+    expect(await isUndeliverable(db, `${name}@verein.de`)).toBe(false);
+  }
+  expect(
+    (await db.query(`SELECT COUNT(*) AS n FROM signers`).get()).n,
+  ).toBe(0);
+  expect(
+    await db.query(`SELECT event, domain FROM signup_log ORDER BY id`).all(),
+  ).toEqual(Array(3).fill({ event: "complaint", domain: "verein.de" }));
+  expect(await getHoldAll(db)).toMatchObject({ events: 3 });
+  expect(alerts).toBe(1);
+  expect(
+    await db
+      .query(
+        `SELECT COUNT(*) AS n FROM feedback_events
+         WHERE pending_subject IS NOT NULL OR pending_domain IS NOT NULL`,
+      )
+      .get(),
+  ).toEqual({ n: 0 });
+  await db.run("DELETE FROM email_configuration; DELETE FROM email_quota");
+});
+
+test("a bounce that comes before the answer to a campaign's first mail pauses the campaign", async () => {
+  await db.run(
+    "DELETE FROM email_configuration; DELETE FROM email_quota; DELETE FROM mailing_deliveries; DELETE FROM app_settings WHERE key = 'feedback:campaign-pause'",
+  );
+  const bounce = event({ address: "rosa@verein.de", messageId: "re-first" });
+  const manager = await createEmailManager(db, cfg, {
+    request: async () => {
+      await apply(bounce);
+      return { id: "re-first" };
+    },
+    env: resendEnv,
+  });
+  await manager.send(hallo("rosa@verein.de"), {
+    priority: "campaign",
+    mailKind: "campaign",
+    mailing: "campaign:6",
+    onAccepted: (connection) =>
+      connection
+        .query(`INSERT INTO mailing_deliveries (mailing, email) VALUES (?, ?)`)
+        .run("campaign:6", "rosa@verein.de"),
+  });
+  expect((await getCampaignPause(db)).causes).toMatchObject([
+    { cause: "bounces", mailing: "campaign:6", bounces: 1, sent: 1 },
+  ]);
+  await db.run(
+    "DELETE FROM email_configuration; DELETE FROM mailing_deliveries; DELETE FROM app_settings WHERE key = 'feedback:campaign-pause'",
+  );
+});
+
+test("a setup test mail goes to no address a provider reported undeliverable", async () => {
+  await db.run("DELETE FROM email_configuration; DELETE FROM email_quota");
+  const requests = [];
+  const manager = await createEmailManager(db, cfg, {
+    request: async (...args) => {
+      requests.push(args);
+      return { id: "re-test" };
+    },
+    env: resendEnv,
+  });
+  await apply(event({ address: "rosa@verein.de", messageId: null }));
+  await expect(
+    manager.test(manager.status.revision, "Rosa@Verein.de"),
+  ).rejects.toThrow("An diese Adresse geht keine Mail mehr");
+  expect(requests).toHaveLength(0);
+  await db.run("DELETE FROM email_configuration; DELETE FROM email_quota");
+});
+
+test("a complaint that comes before the send answers blocks the mailbox once its mail is campaign mail", async () => {
+  await db.run(
+    "DELETE FROM email_configuration; DELETE FROM email_quota; DELETE FROM app_settings WHERE key = 'feedback:campaign-pause'",
+  );
+  const complaint = event({
+    kind: "complaint",
+    messageId: "re-campaign",
+    address: "rosa@verein.de",
+  });
+  const manager = await createEmailManager(db, cfg, {
+    request: async () => {
+      await apply(complaint);
+      return { id: "re-campaign" };
+    },
+    env: resendEnv,
+  });
+  await manager.send(hallo("rosa@verein.de"), {
+    priority: "campaign",
+    mailKind: "campaign",
+    mailing: "campaign:8",
+  });
+  expect(await entry("rosa@verein.de", UNDELIVERABLE)).toBeTruthy();
+  expect(await entry("rosa@verein.de", BLOCK_SIGNING)).toBeFalsy();
+  await db.run(
+    "DELETE FROM email_configuration; DELETE FROM app_settings WHERE key = 'feedback:campaign-pause'",
+  );
+});
+
+test("a bounce that comes after the send answers but before the delivery row pauses the campaign", async () => {
+  await db.run(
+    "DELETE FROM mailing_deliveries; DELETE FROM app_settings WHERE key = 'feedback:campaign-pause'",
+  );
+  await sent("re-window", "campaign", "campaign:7");
+  const result = await apply(
+    event({ address: "rosa@verein.de", messageId: "re-window" }),
+  );
+  expect(result.pauseStarted).toBe(true);
+  expect((await getCampaignPause(db)).causes).toMatchObject([
+    { cause: "bounces", mailing: "campaign:7", bounces: 1, sent: 1 },
+  ]);
+  await db.run(
+    "DELETE FROM app_settings WHERE key = 'feedback:campaign-pause'",
+  );
+});
+
+// `n` mails of `mailing` the provider took, without delivery rows, as after
+// a meeting's new generation cleared them.
+async function accepted(n, mailing, mailKind = "campaign", tried = new Date()) {
+  const at = tried.toISOString();
+  await db
+    .query(
+      `WITH RECURSIVE i(k) AS (SELECT 1 UNION ALL SELECT k + 1 FROM i WHERE k < ?)
+       INSERT INTO email_attempts (scope, profile_revision, provider, status,
+         correlation_id, updated_at, created_at, provider_message_id,
+         mail_kind, mailing)
+       SELECT ? || k, 1, 'resend', 'delivered', ? || k, ?, ?, ? || k, ?, ?
+       FROM i`,
+    )
+    .run(n, `bulk-${mailing}-`, `corr-${mailing}-`, at, at, `${mailing}-`, mailKind, mailing);
+}
+
+test("a bounce after a meeting's new generation counts against all the mail the provider took", async () => {
+  await db.run(
+    "DELETE FROM mailing_deliveries; DELETE FROM app_settings WHERE key = 'feedback:campaign-pause'",
+  );
+  await accepted(100, "zoom:9:link", "meeting");
+  const result = await apply(
+    event({ address: "rosa@verein.de", messageId: "zoom:9:link-7" }),
+  );
+  expect(result.pauseStarted).toBe(false);
+  expect(await getCampaignPause(db)).toBeNull();
+});
+
+test("complaints count against mail the provider took before its delivery row", async () => {
+  await db.run(
+    "DELETE FROM mailing_deliveries; DELETE FROM app_settings WHERE key = 'feedback:campaign-pause'",
+  );
+  await accepted(3001, "campaign:9");
+  let result;
+  for (let k = 1; k <= 3; k++)
+    result = await apply(
+      event({
+        kind: "complaint",
+        messageId: `campaign:9-${k}`,
+        address: `p${k}@verein.de`,
+      }),
+    );
+  // 3 of 3001 is under 0.1 %.
+  expect(result.pauseStarted).toBe(false);
+  await db.run(
+    "DELETE FROM email_attempts WHERE scope = 'bulk-campaign:9-3001'",
+  );
+  // 4 of 3000 reaches it.
+  result = await apply(
+    event({
+      kind: "complaint",
+      messageId: "campaign:9-4",
+      address: "p4@verein.de",
+    }),
+  );
+  expect(result.pauseStarted).toBe(true);
+  await db.run("DELETE FROM app_settings WHERE key = 'feedback:campaign-pause'");
+});
+
+test("mail an admin settles as delivered counts in the week it was first tried", async () => {
+  await db.run(
+    "DELETE FROM mailing_deliveries; DELETE FROM app_settings WHERE key = 'feedback:campaign-pause'",
+  );
+  // 3001 mails tried 8 days ago and settled today, 100 sent this week.
+  await accepted(3001, "campaign:10", "campaign", new Date(Date.now() - 8 * DAY));
+  await db
+    .query(`UPDATE email_attempts SET updated_at = ? WHERE mailing = 'campaign:10'`)
+    .run(new Date().toISOString());
+  // The campaign's replay after the settling writes their delivery rows today.
+  await db
+    .query(
+      `INSERT INTO mailing_deliveries (mailing, email, sent_at)
+       SELECT mailing, scope || '@verein.de', ? FROM email_attempts
+       WHERE mailing = 'campaign:10'`,
+    )
+    .run(new Date().toISOString());
+  await accepted(100, "campaign:11");
+  let result;
+  for (let k = 1; k <= 3; k++)
+    result = await apply(
+      event({
+        kind: "complaint",
+        messageId: `campaign:11-${k}`,
+        address: `q${k}@verein.de`,
+      }),
+    );
+  expect(result.pauseStarted).toBe(true);
+  await db.run("DELETE FROM app_settings WHERE key = 'feedback:campaign-pause'");
+});
+
+test("complaints whose mail stays unknown count toward the pause once they stop waiting", async () => {
+  await db.run(
+    "DELETE FROM mailing_deliveries; DELETE FROM app_settings WHERE key = 'feedback:campaign-pause'",
+  );
+  await accepted(100, "campaign:12");
+  const now = new Date();
+  for (let k = 1; k <= 3; k++)
+    await apply(
+      event({
+        kind: "complaint",
+        messageId: `purged-${k}`,
+        address: `u${k}@verein.de`,
+      }),
+      new Date(now.getTime() - 2 * 3600_000),
+    );
+  expect(await getCampaignPause(db, now)).toBeNull();
+  await purgeFeedbackEvents(db, now);
+  expect((await getCampaignPause(db, now)).causes).toMatchObject([
+    { cause: "complaints", complaints: 3, sent: 100 },
+  ]);
+  await db.run("DELETE FROM app_settings WHERE key = 'feedback:campaign-pause'");
 });

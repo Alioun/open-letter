@@ -90,6 +90,13 @@ export async function ensureEmailAttemptSubjects(db, hmac = emailHmac) {
       await db.run(
         "CREATE INDEX IF NOT EXISTS idx_email_attempts_provider_message ON email_attempts (provider_message_id) WHERE provider_message_id IS NOT NULL",
       );
+      // The campaign pause counts a mailing's sent mail (server/campaign-pause.js).
+      await db.run(
+        "CREATE INDEX IF NOT EXISTS idx_email_attempts_sent ON email_attempts (created_at) WHERE status = 'delivered' AND mailing IS NOT NULL",
+      );
+      await db.run(
+        "CREATE INDEX IF NOT EXISTS idx_email_attempts_mailing ON email_attempts (mailing) WHERE status = 'delivered' AND mailing IS NOT NULL",
+      );
       const remaining = new Map(
         (
           await db

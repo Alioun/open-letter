@@ -2990,16 +2990,24 @@ export async function getUnsubscribeState(token) {
 }
 
 // One-click opt-out: no age limit, and the token stays valid so the settings
-// link in the same mail keeps working afterwards.
+// link in the same mail keeps working afterwards. Returns null for an
+// unknown token, else whether this call ended the subscription: one
+// statement ends it, so of two calls with the same token only one does.
 export async function optOutNewsletter(token) {
-  const row = await db
+  const ended = await db
     .query(
       `UPDATE signers SET newsletter = 0
-       WHERE unsubscribe_token = ? RETURNING email`,
+       WHERE unsubscribe_token = ? AND newsletter = 1 RETURNING email`,
     )
     .get(token);
-  if (row) await recordErasure(db, row.email, NEWSLETTER_OPT_OUT);
-  return Boolean(row);
+  const row =
+    ended ??
+    (await db
+      .query(`SELECT email FROM signers WHERE unsubscribe_token = ?`)
+      .get(token));
+  if (!row) return null;
+  await recordErasure(db, row.email, NEWSLETTER_OPT_OUT);
+  return { optedOut: Boolean(ended) };
 }
 
 // The link in the mail the admin sends with "Newsletter-Einwilligung

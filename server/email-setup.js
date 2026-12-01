@@ -8,7 +8,7 @@ import { RevisionConflict } from "./publications.js";
 import { resolvePrivacy } from "../config/privacy.js";
 import { ensureEmailAttemptSubjects } from "../db/email-attempts.js";
 import { emailHmac } from "../db/erasure-log.js";
-import { isUndeliverable } from "./feedback.js";
+import { isUndeliverable, matchEarlyFeedback } from "./feedback.js";
 import { registerWebhook, reportsComplaints } from "./webhook-setup.js";
 import {
   EMAIL_TEST_SUBJECT,
@@ -466,6 +466,9 @@ export async function createEmailManager(
     // (server/webhook-setup.js). Without it, no webhook is registered.
     webhookBase = null,
     register = registerWebhook,
+    // Called after a complaint that came before its mail's provider id
+    // started a hold-all (server/feedback.js), so its alert goes out.
+    onHoldAllStarted = () => {},
   } = {},
 ) {
   await connection.run(
@@ -710,6 +713,12 @@ export async function createEmailManager(
           throw new ValidationError("Speichere zuerst ein Versandprofil.");
         return structuredClone(state.candidate || state.active);
       });
+      // A provider reported the address undeliverable, or its owner
+      // complained: the test sends it nothing either.
+      if (await isUndeliverable(connection, recipient))
+        throw new ValidationError(
+          "An diese Adresse geht keine Mail mehr. Der Anbieter hat sie als unzustellbar gemeldet, oder ihr Postfach hat sich beschwert. Nimm eine andere Testadresse.",
+        );
       let failure = null;
       try {
         await verify(p);
@@ -1061,11 +1070,31 @@ export async function createEmailManager(
         );
         await locked(async () => {
           acceptedAt = new Date().toISOString();
-          await connection
-            .query(
-              "UPDATE email_attempts /* public-neutral */ SET status='delivered',updated_at=?,provider_message_id=? WHERE scope=?",
-            )
-            .run(acceptedAt, result?.providerMessageId || null, scope);
+          const messageId = result?.providerMessageId || null;
+          // A bounce or complaint that came before this answer finds its
+          // mail now (server/feedback.js).
+          const { pauseStarted, holdAllStarted } = await connection.transaction(
+            async () => {
+              const stored = await connection
+                .query(
+                  "UPDATE email_attempts /* public-neutral */ SET status='delivered',updated_at=?,provider_message_id=? WHERE scope=? RETURNING mail_kind, mailing",
+                )
+                .get(acceptedAt, messageId, scope);
+              return matchEarlyFeedback(connection, {
+                messageId,
+                mailKind: stored?.mail_kind ?? null,
+                mailing: stored?.mailing ?? null,
+              });
+            },
+            { immediate: true },
+          );
+          if (pauseStarted)
+            console.warn("[feedback] campaign and meeting mailings paused");
+          // The hourly held-alert task sends a missed hold-all alert.
+          if (holdAllStarted)
+            await Promise.resolve(onHoldAllStarted()).catch((e) =>
+              console.error("[feedback] hold-all alert not queued:", e),
+            );
           // A mail went out, so whatever stopped the last one is over.
           await persist({ ...state, lastSuccess: acceptedAt, failure: null });
         });
@@ -1249,8 +1278,19 @@ export async function createEmailManager(
 
 // Every mail goes out through this. It decides which profile sends campaign
 // mail: the newsletter profile once one is active, else the main profile
-// unless that is Scaleway, else none, and then campaign mail waits.
-export function createMailer(main, newsletter) {
+// unless that is Scaleway, else none, and then campaign mail waits. A
+// campaign or meeting mailing also waits while `campaignsPaused(connection)`
+// (server/campaign-pause.js), checked before the send and again after the
+// manager's wait for its quota, right before the mail leaves.
+export function createMailer(
+  main,
+  newsletter,
+  { campaignsPaused = async () => false } = {},
+) {
+  async function deferWhilePaused(connection) {
+    if (await campaignsPaused(connection))
+      throw new DeliveryDeferred("campaigns-paused", 300);
+  }
   function campaignManager() {
     if (newsletter.status.active) return newsletter;
     if (API[main.status.active?.provider]?.campaign === false) return null;
@@ -1266,6 +1306,7 @@ export function createMailer(main, newsletter) {
       const { processor, region, ready } = manager.facts;
       return {
         profile: manager === newsletter ? "newsletter" : "main",
+        provider: manager.status.active?.provider ?? null,
         processor,
         region,
         ready,
@@ -1279,7 +1320,17 @@ export function createMailer(main, newsletter) {
       const manager = campaignManager();
       if (!manager)
         throw new DeliveryDeferred("newsletter-profile-missing", 300);
-      return manager.send(payload, options);
+      // A test mail belongs to no mailing and goes out during a pause.
+      if (!options.mailing) return manager.send(payload, options);
+      await deferWhilePaused();
+      const { eligible = async () => true } = options;
+      return manager.send(payload, {
+        ...options,
+        eligible: async (connection) => {
+          await deferWhilePaused(connection);
+          return eligible(connection);
+        },
+      });
     },
   };
 }

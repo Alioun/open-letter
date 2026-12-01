@@ -39,3 +39,7 @@ export const MAILED_EVENTS = ["mailed", "already-signed"];
 // The events that count toward holding every confirmation mail
 // (server/hold-all.js): recipients who say they never signed.
 export const HOLD_ALL_EVENTS = ["not-me", "complaint"];
+
+// The mail kinds (email_attempts.mail_kind) the sign-up form sends. A
+// complaint about one counts like a "Nicht ich" press (server/feedback.js).
+export const CONFIRMATION_MAIL_KINDS = ["verification", "already-signed"];
