@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { openEncrypted } from "../../db/connection.js";
+import { ALTCHA_FIXTURE_SECRET } from "./bot-check.js";
 
 const root = resolve(import.meta.dir, "../..");
 const DB_KEY = "http-fixture-db-key";
@@ -25,6 +26,7 @@ export async function startAdminServer({
     LETTER_CONFIG: "example",
     DATABASE_PATH: databasePath,
     DATABASE_ENCRYPTION_KEY: DB_KEY,
+    ALTCHA_HMAC_SECRET: ALTCHA_FIXTURE_SECRET,
     BACKUP_ENCRYPTION_KEY: "http-fixture-backup-key",
     BACKUP_DIR: join(dir, "backups"),
     ADMIN_PATH,

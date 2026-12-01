@@ -2,6 +2,7 @@
 // busy network, a held mail, and the hidden field, and what the server keeps.
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { startAdminServer } from "./fixtures/admin-server.js";
+import { solvedForServer } from "./fixtures/bot-check.js";
 
 let server;
 beforeAll(async () => {
@@ -12,11 +13,17 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(() => server?.stop());
 
-const sign = (ip, email, extra = {}) =>
+const sign = async (ip, email, extra = {}) =>
   server.request("/api/sign", {
     method: "POST",
     headers: { "X-Forwarded-For": ip },
-    body: { name: "Rosa Beispiel", email, agree: true, ...extra },
+    body: {
+      name: "Rosa Beispiel",
+      email,
+      agree: true,
+      ...(await solvedForServer()),
+      ...extra,
+    },
   });
 const query = (sql, ...params) =>
   server.sql((db) => db.query(sql).all(...params));

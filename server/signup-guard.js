@@ -10,6 +10,8 @@
 //              its mail for the day
 //   refuse     store nothing; too many sign-ups from this network
 //              (`error`, `retryAfter` in seconds)
+//   retry      store nothing; the bot check's answer was wrong, expired or
+//              used before, so the person tries again (`error`, `reason`)
 //   drop       store and send nothing, and answer like any sign-up: the
 //              hidden field was filled in, or the address is blocked
 //
@@ -36,6 +38,8 @@ import { checkRateLimit, releaseRateLimit } from "./ratelimit.js";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
+// A form sent sooner than this after its bot check was issued is held.
+export const FAST_FORM_MS = 3000;
 const privacy = resolvePrivacy(cfg);
 
 // Hourly limits on the mails to a recipient's domain. Each counts the mails
@@ -91,8 +95,22 @@ const addressMayGetMail = (state, limits, now) =>
   !state.lastMailAt ||
   now - state.lastMailAt >= DAY / limits.mailsPerAddressPerDay;
 
+// Why the bot check's answer holds the mail: no answer came, or the form
+// was sent too soon after the check was issued. Null when it holds nothing.
+function botHold({ bot, now }) {
+  if (bot.outcome === "no-answer") return "bot-noanswer";
+  if (bot.issuedAt && now - bot.issuedAt < FAST_FORM_MS) return "fast-form";
+  return null;
+}
+
 async function decide(signup, limits) {
   if (signup.honeypot) return { kind: "drop", reason: "honeypot" };
+  if (signup.bot.outcome === "fail")
+    return {
+      kind: "retry",
+      error: "botCheckFailed",
+      reason: signup.bot.reason,
+    };
   const network = checkRateLimit(
     signup.network,
     "signup",
@@ -111,6 +129,8 @@ async function decide(signup, limits) {
   if (!addressMayGetMail(state, limits, signup.now))
     return { kind: "skip-mail" };
   if (state.verified) return { kind: "send", mail: "already-signed" };
+  const bot = botHold(signup);
+  if (bot) return { kind: "hold", reason: bot, group: "bot" };
   return (
     (await confirmationHold(signup, limits)) ?? {
       kind: "send",
@@ -181,6 +201,12 @@ const VERDICTS = {
     async apply() {},
   },
   refuse: { accepted: false, event: () => "ip-limit", async apply() {} },
+  retry: {
+    accepted: false,
+    event: () => "bot-fail",
+    reason: (verdict) => verdict.reason ?? null,
+    async apply() {},
+  },
   drop: {
     accepted: false,
     event: (verdict) => verdict.reason,
@@ -218,8 +244,9 @@ function logVerdict(signup, verdict) {
 
 // One sign-up from the form. `request` holds the checked form values as
 // `fields` (insertSigner's, without email, token and expiry), `email`,
-// `honeypot` (whether the hidden field was filled in), `ip`, `userAgent` and
-// `baseUrl`.
+// `honeypot` (whether the hidden field was filled in), `bot` (the bot
+// check's verify result, server/bot-check.js), `ip`, `userAgent`,
+// `baseUrl` and `now`, when the request arrived.
 // `queueEmail(kind, args)` queues a mail. Returns the verdict.
 export async function guardSignup(request, { queueEmail }) {
   const { settings: limits } = await getAbuseSettings(db);
@@ -227,8 +254,10 @@ export async function guardSignup(request, { queueEmail }) {
   const verdict = await decide(signup, limits);
   const outcome = VERDICTS[verdict.kind];
   // decide() took a place in the network's hourly count unless it stopped
-  // at the hidden field or the limit. Only an accepted sign-up keeps it.
-  const tookPlace = !signup.honeypot && verdict.kind !== "refuse";
+  // at the hidden field, the bot check or the limit. Only an accepted
+  // sign-up keeps it.
+  const tookPlace =
+    !signup.honeypot && !["retry", "refuse"].includes(verdict.kind);
   let accepted = false;
   try {
     await outcome.apply(verdict, signup, queueEmail);

@@ -33,6 +33,7 @@ const sign = (email, { name = "Rosa Beispiel", ip = freshIp() } = {}) =>
       fields: { name, newsletter: false, showPublicly: true },
       email,
       honeypot: false,
+      bot: { outcome: "pass", issuedAt: new Date(Date.now() - 60_000) },
       ip,
       userAgent: "Mozilla/5.0 (Test)",
       baseUrl: "https://letter.example",

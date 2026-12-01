@@ -2,6 +2,7 @@
 // of one group, the sign-up log, and the admin's own resend of a held one.
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { startAdminServer } from "./fixtures/admin-server.js";
+import { solvedForServer } from "./fixtures/bot-check.js";
 
 let server;
 let token;
@@ -15,11 +16,16 @@ beforeAll(async () => {
 afterAll(() => server?.stop());
 
 let addresses = 0;
-const sign = (email) =>
+const sign = async (email) =>
   server.request("/api/sign", {
     method: "POST",
     headers: { "X-Forwarded-For": `198.18.${++addresses}.1` },
-    body: { name: "Rosa Beispiel", email, agree: true },
+    body: {
+      name: "Rosa Beispiel",
+      email,
+      agree: true,
+      ...(await solvedForServer()),
+    },
   });
 const call = (path, options = {}) =>
   server.request(path, { token, ...options });

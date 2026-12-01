@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startAdminServer } from "./fixtures/admin-server.js";
+import { solvedForServer } from "./fixtures/bot-check.js";
 
 const HOUR = 3600_000;
 const mail = mkdtempSync(join(tmpdir(), "open-letter-mail-"));
@@ -50,10 +51,10 @@ afterAll(async () => {
   rmSync(mail, { recursive: true, force: true });
 });
 
-const sign = (name, email) =>
+const sign = async (name, email) =>
   server.request("/api/sign", {
     method: "POST",
-    body: { name, email, agree: true },
+    body: { name, email, agree: true, ...(await solvedForServer()) },
   });
 const pending = (email) =>
   server.sql((db) =>

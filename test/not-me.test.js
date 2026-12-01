@@ -40,6 +40,7 @@ const sign = (email, now = new Date()) => {
       fields: { name: "Rosa Beispiel", newsletter: false, showPublicly: true },
       email,
       honeypot: false,
+      bot: { outcome: "pass", issuedAt: new Date(now.getTime() - 60_000) },
       ip: `203.0.${Math.floor(n / 250)}.${n % 250}`,
       userAgent: "Mozilla/5.0 (Test)",
       baseUrl: "https://letter.example",

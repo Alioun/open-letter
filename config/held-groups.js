@@ -6,6 +6,7 @@
 const NAMED_GROUPS = {
   freemail: "Freemail zusammen",
   "hold-all": "Alle Anmeldungen angehalten",
+  bot: "Bot-Prüfung",
 };
 
 export const heldGroupLabel = (key) =>
@@ -22,6 +23,8 @@ const REASONS = {
     `Mehr als ${limits.freemailPerHour} Mails pro Stunde an alle Freemail-Domains zusammen`,
   "hold-all": (limits) =>
     `Alle Bestätigungsmails angehalten: ${limits.notMePerHour} oder mehr „Nicht ich“-Meldungen in einer Stunde`,
+  "bot-noanswer": () => "Ohne Antwort der Bot-Prüfung abgeschickt",
+  "fast-form": () => "Weniger als 3 Sekunden nach der Bot-Prüfung abgeschickt",
 };
 
 export const heldReasonText = (reason, limits) =>

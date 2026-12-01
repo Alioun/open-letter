@@ -1,5 +1,6 @@
 import { puckAssets } from "./puck-assets.js";
 import { readFileSync, existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import {
   renderIndexHtml,
   languageUrl,
@@ -15,13 +16,25 @@ import { themeCss } from "../config/theme-css.js";
 
 export const SIGNING_PAUSED = process.env.SIGNING_PAUSED === "1";
 
+// ALTCHA's worker, served as it ships under a name that changes with it.
+function altchaWorker(assets) {
+  const bytes = readFileSync(
+    fileURLToPath(import.meta.resolve("altcha/workers/pbkdf2")),
+  );
+  const path = `/bundles/altcha-pbkdf2-${Bun.hash(bytes).toString(36)}.js`;
+  assets.set(path, { bytes, type: "text/javascript;charset=utf-8" });
+  return path;
+}
+
 export async function buildFrontend() {
   const assets = new Map();
   const entries = {};
+  const altchaWorkerUrl = altchaWorker(assets);
   for (const [name, entry] of Object.entries({
     public: "src/main.jsx",
     admin: "src/admin-main.jsx",
     preview: "src/preview-main.jsx",
+    altcha: "src/altcha-widget.js",
   })) {
     const result = await Bun.build({
       entrypoints: [entry],
@@ -34,6 +47,7 @@ export async function buildFrontend() {
         "process.env.NODE_ENV": JSON.stringify(
           process.env.NODE_ENV || "development",
         ),
+        ALTCHA_WORKER_URL: JSON.stringify(altchaWorkerUrl),
       },
     });
     if (!result.success)

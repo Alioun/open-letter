@@ -255,9 +255,19 @@ import {
   fill,
 } from "./pages.js";
 import { checkRateLimit, releaseRateLimit } from "./ratelimit.js";
-import { clientIp } from "./client-ip.js";
+import { clientIp, ipNetworks } from "./client-ip.js";
 import { guardResend, guardSignup } from "./signup-guard.js";
 import { getAbuseSettings, saveAbuseSettings } from "./abuse-settings.js";
+import {
+  BOT_CHECKS,
+  botCheckFacts,
+  checkTurnstileKeys,
+  getTurnstileKeys,
+  powRaisedUntil,
+  purgeUsedBotChecks,
+  saveTurnstileKeys,
+  verifyBotCheck,
+} from "./bot-check.js";
 import {
   countSignupEvents,
   countSignupEventsPerDay,
@@ -551,6 +561,7 @@ const admin = () =>
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       ...securityHeaders,
+      ...(!isDev && { "Content-Security-Policy": contentSecurityPolicy(true) }),
       "Cache-Control": "no-store",
       // The path is a secret of sorts, so robots.txt must not name it; this
       // keeps a crawler that finds it anyway from listing it.
@@ -686,6 +697,18 @@ const analyticsHost = analyticsOrigin(cfg);
 const scriptSrc = ["'self'", analyticsHost].filter(Boolean).join(" ");
 const connectSrc = ["'self'", analyticsHost].filter(Boolean).join(" ");
 
+// The bot check in use (server/bot-check.js). Turnstile loads its script and
+// its frame from Cloudflare, so the public pages' CSP allows that origin only
+// while it is the one in use. The admin page always allows it: it renders a
+// Turnstile widget to check keys the admin pastes.
+let botCheckKind = "pow";
+const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
+const contentSecurityPolicy = (turnstile) => {
+  const sources = (base) =>
+    [base, turnstile && TURNSTILE_ORIGIN].filter(Boolean).join(" ");
+  return `default-src 'self'; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src ${sources(scriptSrc)}; img-src 'self' data:; connect-src ${connectSrc}; frame-src ${sources("'self' about:")}`;
+};
+
 const securityHeaders = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
@@ -694,10 +717,16 @@ const securityHeaders = {
   ...(isDev
     ? {}
     : {
-        "Content-Security-Policy": `default-src 'self'; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src ${scriptSrc}; img-src 'self' data:; connect-src ${connectSrc}; frame-src 'self' about:`,
         "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
       }),
 };
+// A getter on the object itself, so each response that spreads the headers
+// gets the policy of the moment.
+if (!isDev)
+  Object.defineProperty(securityHeaders, "Content-Security-Policy", {
+    enumerable: true,
+    get: () => contentSecurityPolicy(botCheckKind === "turnstile"),
+  });
 
 function getClientIp(req) {
   return clientIp(req.headers, server.requestIP(req)?.address, TRUST_PROXY);
@@ -1041,6 +1070,7 @@ const SIGN_ANSWERS = {
   hold: signedAnswer,
   "skip-mail": signedAnswer,
   drop: signedAnswer,
+  retry: (req, { error }) => json({ error: reqUi(req).errors[error] }, 400),
   refuse: (req, { error, retryAfter }) =>
     json(
       {
@@ -1508,6 +1538,24 @@ const completeTemplates = await sqlDb
   .query("SELECT * FROM email_templates ORDER BY id")
   .all();
 await publications.load(initialDocument(completeTemplates, migratedOverrides));
+
+// The bot check in use, for the CSP and for the form, whose page carries it
+// in its config.
+async function refreshBotCheck() {
+  const { settings } = await getAbuseSettings(sqlDb);
+  botCheckKind = settings.botCheck;
+  const facts = {
+    ...(await botCheckFacts(sqlDb, botCheckKind)),
+    widget: frontend.entries.altcha,
+  };
+  if (botCheckKind === "turnstile" && !facts.siteKey)
+    console.warn(
+      "[bot-check] Turnstile is chosen but has no keys: every sign-up's mail is held. Set TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY or paste the keys in the admin.",
+    );
+  for (const l of LANGUAGES) configFor(l).botCheck = facts;
+  rebuildHtml(publications.current);
+}
+await refreshBotCheck();
 
 let statistics = null;
 try {
@@ -2463,8 +2511,40 @@ const server = Bun.serve(
         },
       },
 
+      // A proof-of-work challenge for the sign form (server/bot-check.js).
+      "/api/bot-check/challenge": {
+        async GET(req) {
+          if (botCheckKind !== "pow")
+            return json({ error: "Not found" }, 404);
+          // Per network, as the sign-up limit counts: an IPv6 /64 is one.
+          const { allowed, retryAfter } = checkRateLimit(
+            ipNetworks(getClientIp(req)).network,
+            "bot-check",
+            30,
+            15 * 60 * 1000,
+          );
+          if (!allowed)
+            return json({ error: reqUi(req).errors.tooMany }, 429, {
+              "Retry-After": String(retryAfter),
+            });
+          const { settings } = await getAbuseSettings(sqlDb);
+          return json(
+            await BOT_CHECKS.pow.challenge({
+              db: sqlDb,
+              now: new Date(),
+              settings,
+            }),
+            200,
+            { "Cache-Control": "no-store" },
+          );
+        },
+      },
+
       "/api/sign": {
         async POST(req) {
+          // The fast-form check compares the challenge with the time the
+          // form arrived, not with whenever Cloudflare answered.
+          const receivedAt = new Date();
           if (SIGNING_PAUSED) return signingPausedApi(req);
           // Mail being down doesn't stop signing: the confirmation mail
           // waits in the queue and goes out once sending works again.
@@ -2525,6 +2605,15 @@ const server = Bun.serve(
               return json({ error: reqUi(req).errors.invalidEmail }, 400);
             }
 
+            // Before the queue of sign-ups: Turnstile's check waits for
+            // Cloudflare.
+            const bot = await verifyBotCheck(body, {
+              db: sqlDb,
+              settings: (await getAbuseSettings(sqlDb)).settings,
+              hostname: new URL(getBaseUrl(req)).hostname,
+              ip,
+              now: receivedAt,
+            });
             return await durableWork.run(async () => {
               const verdict = await guardSignup(
                 {
@@ -2544,9 +2633,11 @@ const server = Bun.serve(
                   },
                   email,
                   honeypot: Boolean(String(body.remarks ?? "").trim()),
+                  bot,
                   ip,
                   userAgent: req.headers.get("user-agent"),
                   baseUrl: getBaseUrl(req),
+                  now: receivedAt,
                 },
                 { queueEmail },
               );
@@ -4711,30 +4802,43 @@ const server = Bun.serve(
       // settings to change; null puts one back to the letter's default.
       "/api/admin/abuse-settings": {
         async GET(req) {
-          return adminJson(req, async () =>
-            json({
-              ...(await getAbuseSettings(sqlDb)),
-              alertPreview: await heldAlertPreview(),
-            }),
-          );
+          return adminJson(req, async () => json(await abuseSettingsView()));
         },
         async POST(req) {
           return adminJson(req, async () => {
             if (bodyTooLarge(req))
               return json({ error: "Die Anfrage ist zu groß." }, 413);
-            const body = await parseJsonBody(req);
-            const saved = await sqlDb.transaction(
+            const { turnstile, ...body } = await parseJsonBody(req);
+            // Pasted keys are checked with Cloudflare before anything is
+            // saved, outside the transaction, which must not wait for it.
+            const keys = turnstile
+              ? await checkTurnstileKeys(sqlDb, turnstile, {
+                  hostname: new URL(getBaseUrl(req)).hostname,
+                })
+              : null;
+            const changed = await sqlDb.transaction(
               async () => {
                 const result = await saveAbuseSettings(sqlDb, body);
-                if (result.changed)
-                  await recordAdminAction("settings.abuse", {
-                    count: result.changed,
-                  });
-                return result;
+                if (keys) await saveTurnstileKeys(sqlDb, keys);
+                if (
+                  result.settings.botCheck === "turnstile" &&
+                  !(await getTurnstileKeys(sqlDb)).secret
+                )
+                  throw Object.assign(
+                    new Error(
+                      "Für Turnstile fehlen die Schlüssel. Trag Websiteschlüssel und geheimen Schlüssel ein.",
+                    ),
+                    { status: 400 },
+                  );
+                const count = result.changed + (keys ? 1 : 0);
+                if (count)
+                  await recordAdminAction("settings.abuse", { count });
+                return count;
               },
               { immediate: true },
             );
-            return json(saved);
+            await refreshBotCheck();
+            return json({ ...(await abuseSettingsView()), changed });
           });
         },
       },
@@ -4743,7 +4847,14 @@ const server = Bun.serve(
       // evidence, and a release or discard of one group as the admin saw it.
       "/api/admin/held": {
         async GET(req) {
-          return adminJson(req, async () => json(await listHeldGroups()));
+          return adminJson(req, async () =>
+            json({
+              ...(await listHeldGroups()),
+              // Until when the proof-of-work costs more, for the banner.
+              powRaisedUntil:
+                botCheckKind === "pow" ? await powRaisedUntil(sqlDb) : null,
+            }),
+          );
         },
       },
       "/api/admin/held/release": {
@@ -5402,6 +5513,17 @@ const HELD_REVIEW_URL = `${BASE_URL}${adminRoute}#overview`;
 const alertHtml = (mail) =>
   mail.paragraphs.map((text) => `<p>${escapeHtml(text)}</p>`).join("\n");
 
+// The abuse settings as the admin card reads them: the Turnstile keys
+// without the secret, which never leaves the server again.
+async function abuseSettingsView() {
+  const { secret, ...turnstile } = await getTurnstileKeys(sqlDb);
+  return {
+    ...(await getAbuseSettings(sqlDb)),
+    turnstile: { ...turnstile, hasSecret: Boolean(secret) },
+    alertPreview: await heldAlertPreview(),
+  };
+}
+
 // The alert mail as the settings show it: for the queue as it is, or for an
 // example group while nothing is held.
 async function heldAlertPreview() {
@@ -5484,6 +5606,7 @@ async function handleMaintenanceJob({ task }) {
       new Date(Date.now() - ADMIN_LOG_DAYS * 24 * 60 * 60 * 1000),
     );
     await purgeSignupLog(sqlDb, new Date(Date.now() - privacy.signupLogMs));
+    await purgeUsedBotChecks(sqlDb);
   } else if (task === "held-alert") {
     await sendHeldAlert();
     if (emailManager.status.ready) await sendHoldAllAlert();

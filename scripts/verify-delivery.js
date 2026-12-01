@@ -8,6 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { powAnswer } from "../test/fixtures/bot-check.js";
 const dir = mkdtempSync("/tmp/open-letter-delivery-");
 const port = 33000 + Math.floor(Math.random() * 10000),
   origin = `http://localhost:${port}`;
@@ -19,6 +20,7 @@ const env = {
   DELIVERY_FIXTURE_DIR: dir,
   DATABASE_PATH: join(dir, "publishing-fixture.db"),
   DATABASE_ENCRYPTION_KEY: "delivery-fixture-db-key",
+  ALTCHA_HMAC_SECRET: "delivery-fixture-altcha-secret",
   BACKUP_ENCRYPTION_KEY: "delivery-fixture-backup-key",
   BACKUP_DIR: join(dir, "backups"),
   ADMIN_PATH: "admin",
@@ -192,12 +194,13 @@ try {
       .html.includes("legacy-current-token"),
   );
   const responses = await Promise.all(
-    ["burst-a", "burst-b"].map((n) =>
+    ["burst-a", "burst-b"].map(async (n) =>
       post("/api/sign", {
         name: "Burst Fixture",
         email: `${n}@example.invalid`,
         newsletter: true,
         agree: true,
+        altcha: await powAnswer({ secret: env.ALTCHA_HMAC_SECRET }),
       }),
     ),
   );

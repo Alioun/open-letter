@@ -14,7 +14,8 @@ export const SIGNUP_EVENTS = {
   "address-limit": "Keine E-Mail: Adresse hat heute schon eine bekommen",
   // Refused: too many sign-ups from this network in the last hour.
   "ip-limit": "Abgelehnt: zu viele Unterschriften aus diesem Netz",
-  // Refused: the bot check failed.
+  // Refused: the bot check's answer was wrong. `reason` is invalid, expired,
+  // reused or wrong-site (a Turnstile token for another host or action).
   "bot-fail": "Abgelehnt: Bot-Prüfung nicht bestanden",
   // Dropped without a word: the hidden form field was filled in.
   honeypot: "Verworfen: verstecktes Feld ausgefüllt",

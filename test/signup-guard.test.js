@@ -32,6 +32,7 @@ function harness() {
         },
         email,
         honeypot: false,
+        bot: { outcome: "pass", issuedAt: new Date(Date.now() - 60_000) },
         ip,
         userAgent: "Mozilla/5.0 (Test)",
         baseUrl: "https://letter.example",
@@ -100,6 +101,60 @@ test("a filled-in hidden field stores, sends and counts nothing, and is logged",
   // The drop took no place in the network's hourly count.
   expect((await sign("one@verein.de")).kind).toBe("send");
   expect((await sign("two@verein.de")).kind).toBe("send");
+});
+
+test("a wrong bot-check answer stores, sends and counts nothing, and the person tries again", async () => {
+  const { sign, mails } = harness();
+  await saveAbuseSettings(db, { ipPerHour: 1 });
+
+  const bot = { outcome: "fail", reason: "reused" };
+  expect(await sign("rosa@verein.de", { bot })).toEqual({
+    kind: "retry",
+    error: "botCheckFailed",
+    reason: "reused",
+  });
+  expect(await signer("rosa@verein.de")).toBeNull();
+  expect(mails).toEqual([]);
+  expect(await log()).toMatchObject([{ event: "bot-fail", reason: "reused" }]);
+  // The hidden field still wins: a filled one is dropped without a word.
+  expect((await sign("bot@verein.de", { bot, honeypot: true })).kind).toBe(
+    "drop",
+  );
+  // Neither took the network's one place.
+  expect((await sign("rosa@verein.de")).kind).toBe("send");
+});
+
+test("a sign-up without a bot-check answer, or sent within 3 seconds of it, is stored and its mail held", async () => {
+  const { sign, mails } = harness();
+  const noAnswer = await sign("ohne@verein.de", {
+    bot: { outcome: "no-answer" },
+  });
+  const now = new Date();
+  const fast = await sign("schnell@verein.de", {
+    now,
+    bot: { outcome: "pass", issuedAt: new Date(now - 2900) },
+  });
+  const slow = await sign("langsam@verein.de", {
+    now,
+    bot: { outcome: "pass", issuedAt: new Date(now - 3000) },
+  });
+
+  expect(noAnswer).toEqual({ kind: "hold", reason: "bot-noanswer", group: "bot" });
+  expect(fast).toEqual({ kind: "hold", reason: "fast-form", group: "bot" });
+  expect(slow).toEqual({ kind: "send", mail: "verification" });
+  expect(mails.map((mail) => mail.kind)).toEqual(["verification"]);
+  expect(await signer("ohne@verein.de")).toMatchObject({
+    held_reason: "bot-noanswer",
+    held_group: "bot",
+  });
+  expect(await signer("schnell@verein.de")).toMatchObject({
+    held_reason: "fast-form",
+  });
+  expect(await log()).toMatchObject([
+    { event: "held", reason: "bot-noanswer" },
+    { event: "held", reason: "fast-form" },
+    { event: "mailed", reason: null },
+  ]);
 });
 
 test("a network gets its accepted sign-ups for the hour and is then refused with the wait", async () => {

@@ -48,6 +48,8 @@
     "@tiptap/pm": "^3.33.0",
     "@tiptap/react": "^3.33.0",
     "@tiptap/starter-kit": "^3.33.0",
+    "altcha": "3.7.0",
+    "altcha-lib": "2.10.0",
     "analytik": "1.22.0",
     "css-tree": "^3.2.1",
     "date-fns": "^4.4.0",

@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startAdminServer } from "./fixtures/admin-server.js";
+import { solvedForServer } from "./fixtures/bot-check.js";
 
 const HOUR = 3600_000;
 const mail = mkdtempSync(join(tmpdir(), "open-letter-mail-"));
@@ -52,11 +53,16 @@ afterAll(async () => {
 });
 
 let addresses = 0;
-const sign = (email) =>
+const sign = async (email) =>
   server.request("/api/sign", {
     method: "POST",
     headers: { "X-Forwarded-For": `198.18.${++addresses}.1` },
-    body: { name: "Rosa Beispiel", email, agree: true },
+    body: {
+      name: "Rosa Beispiel",
+      email,
+      agree: true,
+      ...(await solvedForServer()),
+    },
   });
 const call = (path, options = {}) =>
   server.request(path, { token, ...options });

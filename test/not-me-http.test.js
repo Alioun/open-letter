@@ -6,6 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startAdminServer } from "./fixtures/admin-server.js";
+import { solvedForServer } from "./fixtures/bot-check.js";
 
 const mail = mkdtempSync(join(tmpdir(), "open-letter-mail-"));
 const ALERT_TO = "team@verein.example";
@@ -53,11 +54,16 @@ afterAll(async () => {
 const call = (path, options = {}) =>
   server.request(path, { token, ...options });
 let addresses = 0;
-const sign = (email) =>
+const sign = async (email) =>
   server.request("/api/sign", {
     method: "POST",
     headers: { "X-Forwarded-For": `198.18.${++addresses}.1` },
-    body: { name: "Rosa Beispiel", email, agree: true },
+    body: {
+      name: "Rosa Beispiel",
+      email,
+      agree: true,
+      ...(await solvedForServer()),
+    },
   });
 const query = (sql, ...params) =>
   server.sql((db) => db.query(sql).all(...params));

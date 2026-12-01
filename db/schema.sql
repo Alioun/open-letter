@@ -253,6 +253,14 @@ CREATE INDEX IF NOT EXISTS idx_signup_log_domain ON signup_log (domain, at);
 CREATE INDEX IF NOT EXISTS idx_signup_log_event ON signup_log (event, at);
 CREATE INDEX IF NOT EXISTS idx_signup_log_at ON signup_log (at);
 
+-- Bot-check answers already used (server/bot-check.js): a proof-of-work
+-- challenge's nonce or a hash of a Turnstile token, kept until the answer
+-- would have run out, so none counts twice.
+CREATE TABLE IF NOT EXISTS bot_check_used (
+  id         TEXT PRIMARY KEY,
+  expires_at TEXT NOT NULL
+);
+
 -- When the last released mail to each recipient domain went out, claimed
 -- before it is sent and moved to when the mail service took it. Released
 -- mails to one domain go out RELEASE_GAP_MS apart (server/held-queue.js).

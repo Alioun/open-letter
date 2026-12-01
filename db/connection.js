@@ -61,7 +61,7 @@ const MUTATION_RE = /\b(?:INSERT|UPDATE|DELETE|REPLACE|CREATE|ALTER|DROP)\b/i;
 const PUBLIC_NEUTRAL_RE = /\/\* public-neutral \*\//;
 
 const PRIVATE_TABLES =
-  /^(?:email_(?:attempts|quota|configuration)|publication(?:s|_assets|_asset_lifetimes|_asset_references)|analytics_\w+|zoom_pending|deletion_requests|mailing_deliveries|release_pacing|_honker_\w+)$/;
+  /^(?:email_(?:attempts|quota|configuration)|publication(?:s|_assets|_asset_lifetimes|_asset_references)|analytics_\w+|zoom_pending|deletion_requests|mailing_deliveries|release_pacing|bot_check_used|_honker_\w+)$/;
 function neutralMutation(sql) {
   if (!PUBLIC_NEUTRAL_RE.test(sql)) return false;
   const plain = sql.replace(/\/\*[\s\S]*?\*\//g, " ").trim();

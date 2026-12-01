@@ -7,6 +7,7 @@ import { getDomain } from "tldts";
 import cfg from "../config/letter.config.js";
 import {
   ABUSE_LIMITS,
+  BOT_CHECKS,
   isAlertAddress,
   isLimitValue,
   resolveAbuse,
@@ -16,7 +17,7 @@ import { ValidationError } from "../config/validation.js";
 const KEY = "abuse:settings";
 
 // Checked at startup: a letter with an invalid limit does not start.
-const DEFAULTS = resolveAbuse(cfg);
+const DEFAULTS = resolveAbuse(cfg, process.env);
 
 // The part of a host name that one owner registers, from the public suffix
 // list: `mail.bundestag.de` counts as `bundestag.de`. A host the list does
@@ -58,6 +59,11 @@ function cleanOverride(key, value) {
         "Trag für die Warnmail eine E-Mail-Adresse ein oder lass das Feld leer.",
       );
     return address;
+  }
+  if (key === "botCheck") {
+    if (!BOT_CHECKS.includes(value))
+      throw new ValidationError("Wähl Proof-of-Work oder Cloudflare Turnstile.");
+    return value;
   }
   if (!ABUSE_LIMITS.includes(key))
     throw new ValidationError(`Unbekannte Einstellung: ${key}`);

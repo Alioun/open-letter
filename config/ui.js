@@ -24,6 +24,11 @@ export const UI_DEFAULTS = {
     externalProcessing:
       "Ein externer Analysedienst ist eingerichtet. Auskunft zu Anbieter, Verarbeitung und Rechtsgrundlage erteilt der Verantwortliche.",
     analyticsDisabled: "Die Reichweitenmessung ist deaktiviert.",
+    // Only while the form uses Cloudflare Turnstile. {addendum} becomes a
+    // link labelled turnstileAddendum.
+    turnstileProcessing:
+      "Das Unterschriftenformular wehrt Bots mit Cloudflare Turnstile ab. Anbieter ist Cloudflare, Inc., der die Daten in unserem Auftrag verarbeitet. Das Prüfskript lädt erst, wenn du anfängst, das Formular auszufüllen. Dann erhält Cloudflare deine IP-Adresse, den TLS-Fingerabdruck deiner Verbindung und die Kennung deines Browsers (User-Agent). Cloudflare kann diese Daten in den USA verarbeiten. Die Übermittlung stützt sich auf das EU-US Data Privacy Framework, unter dem Cloudflare zertifiziert ist. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DS-GVO (berechtigtes Interesse daran, Missbrauch des Formulars abzuwehren). Mehr dazu steht im {addendum}.",
+    turnstileAddendum: "Turnstile Privacy Addendum von Cloudflare",
   },
   // Topbar, navigation, footer.
   chrome: {
@@ -141,6 +146,21 @@ export const UI_DEFAULTS = {
     pausedMessage:
       "Im Moment nehmen wir keine neuen Unterschriften an. Bitte versuche es später erneut.",
   },
+  // The proof-of-work box above the sign button. Turnstile brings its own
+  // texts in the page's language.
+  botCheck: {
+    label: "Ich bin kein Roboter",
+    loading: "Wird geladen…",
+    verifying: "Wird geprüft…",
+    verified: "Geprüft",
+    waitAlert: "Wird geprüft. Einen Moment bitte.",
+    verificationRequired: "Warte bitte, bis die Prüfung fertig ist.",
+    expired: "Die Prüfung ist abgelaufen. Klick noch einmal auf das Kästchen.",
+    error:
+      "Die Prüfung hat nicht geklappt. Lad die Seite neu und versuch es noch einmal.",
+    verify: "Prüfen",
+    reload: "Neu laden",
+  },
   // "Bitte E-Mail bestätigen" after submitting.
   emailModal: {
     title: "Bitte E-Mail bestätigen",
@@ -188,6 +208,9 @@ export const UI_DEFAULTS = {
     // sign again.
     networkBusy:
       "Von diesem Netz kamen in der letzten Stunde schon viele Unterschriften. Wechsle bitte ins Mobilnetz oder versuch es in {minutes} Minuten noch einmal. Deine Angaben bleiben stehen.",
+    // The bot check's answer was wrong, used or ran out.
+    botCheckFailed:
+      "Die Sicherheitsprüfung hat nicht geklappt. Schick das Formular bitte noch einmal ab. Deine Angaben bleiben stehen.",
     nameTooShort: "Der Name muss mindestens 2 Zeichen lang sein.",
     invalidEmail: "Bitte gib eine gültige E-Mail-Adresse an.",
   },
@@ -328,6 +351,9 @@ const UI_EN = {
     externalProcessing:
       "External analytics is configured. Ask the controller about its provider, processing and legal basis.",
     analyticsDisabled: "Analytics is disabled.",
+    turnstileProcessing:
+      "The signature form keeps bots out with Cloudflare Turnstile. The provider is Cloudflare, Inc., which processes the data on our behalf. Its script loads only once you start filling in the form. Cloudflare then receives your IP address, the TLS fingerprint of your connection and your browser's identifier (user agent). Cloudflare may process this data in the USA. The transfer relies on the EU-US Data Privacy Framework, under which Cloudflare is certified. The legal basis is Art. 6(1)(f) GDPR (legitimate interest in preventing misuse of the form). Read more in {addendum}.",
+    turnstileAddendum: "Cloudflare's Turnstile Privacy Addendum",
   },
   chrome: {
     skipLink: "Skip to content",
@@ -431,6 +457,18 @@ const UI_EN = {
     pausedMessage:
       "We’re not taking new signatures at the moment. Please try again later.",
   },
+  botCheck: {
+    label: "I’m not a robot",
+    loading: "Loading…",
+    verifying: "Checking…",
+    verified: "Checked",
+    waitAlert: "Checking. One moment, please.",
+    verificationRequired: "Please wait until the check is done.",
+    expired: "The check ran out. Tick the box again.",
+    error: "The check didn’t work. Reload the page and try again.",
+    verify: "Check",
+    reload: "Reload",
+  },
   emailModal: {
     title: "Please confirm your email",
     sent: "Thank you, {name}. We've sent a confirmation link to:",
@@ -472,6 +510,8 @@ const UI_EN = {
     tooMany: "Too many requests. Please try again later.",
     networkBusy:
       "Many signatures came from this network in the last hour. Switch to mobile data, or try again in {minutes} minutes. Your entries are kept.",
+    botCheckFailed:
+      "The security check didn’t go through. Please send the form again. Your entries are kept.",
     nameTooShort: "Your name must be at least 2 characters long.",
     invalidEmail: "Please enter a valid email address.",
   },
