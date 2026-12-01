@@ -19,6 +19,7 @@ import {
   blockedAddressPrivacy,
   handEntryPrivacy,
   newsletterConsentPrivacy,
+  signupLogPrivacy,
 } from "../config/privacy-content.jsx";
 import { publicationFields } from "../server/publications.js";
 import { sanitizeRich } from "../server/rich-content.js";
@@ -128,11 +129,18 @@ const policyOf = (document, lang = "en") =>
   document.locales[lang].copy["legal.privacyHtml"];
 const count = (text, part) => text.split(part).length - 1;
 
+const SIGNUP_LOG_PLACEHOLDERS = [
+  "{{signupLogDays}}",
+  "{{backupRetentionHours}}",
+  "{{heldSignupHours}}",
+];
+
 // The default policy as the released version stored it: without the
-// paragraphs on blocked addresses, the admin log and entries made by hand,
-// and with the earlier newsletter sentence.
+// paragraphs on blocked addresses, the admin log, entries made by hand and
+// the sign-up log, and with the earlier newsletter sentence.
 function policyFromBefore(html) {
   const before = html
+    .replace(`<p>${signupLogPrivacy(...SIGNUP_LOG_PLACEHOLDERS)}</p>`, "")
     .replace(`<p>${handEntryPrivacy()}</p>`, "")
     .replace(`<p>${adminLogPrivacy("{{adminLogDays}}")}</p>`, "")
     .replace(`<p>${blockedAddressPrivacy("{{signerRetentionYears}}")}</p>`, "")
@@ -141,6 +149,7 @@ function policyFromBefore(html) {
       newsletterConsentPrivacy().before,
     );
   expect(before).not.toContain("{{adminLogDays}}");
+  expect(before).not.toContain("{{signupLogDays}}");
   expect(before).not.toContain("Prüfsumme");
   return before;
 }
@@ -707,6 +716,7 @@ test("a privacy policy from the letter's config gains what the letter stores and
     blockedAddressPrivacy("{{signerRetentionYears}}", "en"),
     adminLogPrivacy("{{adminLogDays}}", "en"),
     handEntryPrivacy("en"),
+    signupLogPrivacy(...SIGNUP_LOG_PLACEHOLDERS, "en"),
   ])
     expect(count(policy, `<p>${paragraph}</p>`)).toBe(1);
   expect(policy).toContain(

@@ -39,6 +39,7 @@ import {
   fieldDisclosures,
   handEntryPrivacy,
   outdatedPrivacyWording,
+  signupLogPrivacy,
 } from "../config/privacy-content.jsx";
 import { ValidationError } from "../config/validation.js";
 import {
@@ -266,6 +267,8 @@ const POLICY_MARKS = {
   },
 };
 
+const paragraph = (text) => `<p>${storedText(text)}</p>`;
+
 // The step "admin-disclosures": a policy from before predates blocked
 // addresses, the admin log, the newsletter consent mail and first signers
 // added by hand, and gains all four. The block paragraph goes after the one
@@ -280,7 +283,6 @@ function withAdminDisclosures(html, language) {
     for (const [before, after] of outdatedPrivacyWording(wording))
       html = swap(html, before, after);
   const marks = POLICY_MARKS[language];
-  const paragraph = (text) => `<p>${storedText(text)}</p>`;
   if (!html.includes(marks.block)) {
     const block = paragraph(
       blockedAddressPrivacy("{{signerRetentionYears}}", language),
@@ -301,6 +303,38 @@ function withAdminDisclosures(html, language) {
       ? swap(html, log, log + handEntry)
       : html + handEntry;
   }
+  return html;
+}
+
+// The step "signup-log": a policy from before predates the sign-up log
+// (db/signup-log.js) and the held confirmation mails. The paragraph goes after
+// the hand-entry paragraph, or at the end when the team rewrote that one.
+function withSignupLog(html, language) {
+  if (html.includes("{{signupLogDays}}")) return html;
+  const handEntry = paragraph(handEntryPrivacy(language));
+  const log = paragraph(
+    signupLogPrivacy(
+      "{{signupLogDays}}",
+      "{{backupRetentionHours}}",
+      "{{heldSignupHours}}",
+      language,
+    ),
+  );
+  return html.includes(handEntry)
+    ? swap(html, handEntry, handEntry + log)
+    : html + log;
+}
+
+// The steps that add paragraphs to a privacy policy, in the order they came.
+const POLICY_STEPS = {
+  "admin-disclosures": withAdminDisclosures,
+  "signup-log": withSignupLog,
+};
+
+// `html` with every policy step not yet `done`.
+function withPolicySteps(html, language, done = []) {
+  for (const [step, apply] of Object.entries(POLICY_STEPS))
+    if (!done.includes(step)) html = apply(html, language);
   return html;
 }
 
@@ -478,7 +512,7 @@ export function letterPolicy(config, lang) {
     };
   const language = policyLanguage(own, { lang, config, record: null });
   const { html, statements } = withFieldStatements(
-    withAdminDisclosures(own, language),
+    withPolicySteps(own, language),
     config,
     language,
   );
@@ -486,14 +520,18 @@ export function letterPolicy(config, lang) {
 }
 
 // What a site from before lacks, as steps that each run once per language.
-const STEPS = ["earlier-defaults", "admin-disclosures"];
+const STEPS = ["earlier-defaults", ...Object.keys(POLICY_STEPS)];
 
 // The record of a site whose last version kept only a mark of every default,
 // by language. That version went over the stored copy at each of its starts,
-// so the languages it knew have had every step. It kept nothing about the
-// statements of a privacy policy, which it found by their text.
+// so the languages it knew have had every step up to "admin-disclosures". It
+// kept nothing about the statements of a privacy policy, which it found by
+// their text.
+const MARKS_ERA_STEPS = ["earlier-defaults", "admin-disclosures"];
 export const recordFromDefaultMarks = (marks) => ({
-  steps: Object.fromEntries(Object.keys(marks).map((lang) => [lang, STEPS])),
+  steps: Object.fromEntries(
+    Object.keys(marks).map((lang) => [lang, MARKS_ERA_STEPS]),
+  ),
   defaults: marks,
 });
 
@@ -527,9 +565,7 @@ export function upgradeCopy(copy, { lang, fields, config, record }) {
     } else {
       next.policyLanguage = policyLanguage(stored, { lang, config, record });
       const upgraded = withFieldStatements(
-        record?.steps?.[lang]?.includes("admin-disclosures")
-          ? stored
-          : withAdminDisclosures(stored, next.policyLanguage),
+        withPolicySteps(stored, next.policyLanguage, record?.steps?.[lang]),
         config,
         next.policyLanguage,
         record?.statements?.[lang] ?? null,

@@ -13,6 +13,7 @@ import {
   blockedAddressPrivacy,
   handEntryPrivacy,
   newsletterConsentPrivacy,
+  signupLogPrivacy,
 } from "../config/privacy-content.jsx";
 import {
   validateLayout,
@@ -28,6 +29,12 @@ import {
   assetPath,
 } from "../server/assets.js";
 import { sanitizeRich } from "../server/rich-content.js";
+
+const SIGNUP_LOG_PLACEHOLDERS = [
+  "{{signupLogDays}}",
+  "{{backupRetentionHours}}",
+  "{{heldSignupHours}}",
+];
 import { renderPrivacy } from "../config/public-privacy.js";
 import cfg, { DEFAULT_LANG } from "../config/letter.config.js";
 import { resetDb } from "./helpers.js";
@@ -340,10 +347,15 @@ test("the policy says what is kept of a blocked address: a value computed with a
 test("a policy the team wrote in English gains the new paragraphs in English and keeps its own newsletter wording", () => {
   const german =
     initialDocument().locales[DEFAULT_LANG].copy["legal.privacyHtml"];
-  // Every protected placeholder except the one the admin log paragraph
-  // brings, as a team's own English policy would hold them.
+  // Every protected placeholder except those the admin log and sign-up log
+  // paragraphs bring, as a team's own English policy would hold them.
   const placeholders = [...new Set(german.match(/\{\{\w+\}\}/g))].filter(
-    (token) => token !== "{{adminLogDays}}",
+    (token) =>
+      ![
+        "{{adminLogDays}}",
+        "{{signupLogDays}}",
+        "{{heldSignupHours}}",
+      ].includes(token),
   );
   const newsletter =
     "<p>We send campaign emails only if you ticked the box when you signed.</p>";
@@ -361,6 +373,7 @@ test("a policy the team wrote in English gains the new paragraphs in English and
       blockedAddressPrivacy("{{signerRetentionYears}}", "en"),
       adminLogPrivacy("{{adminLogDays}}", "en"),
       handEntryPrivacy("en"),
+      signupLogPrivacy(...SIGNUP_LOG_PLACEHOLDERS, "en"),
       // What the example letter stores and shows of its optional fields.
       "With your signature we also store these optional details: Organisation and Role. If you agreed to your role and organisation being shown publicly, we show them next to your name. We publish how many signatures gave each entry in the fields “Organisation” and “Role”, separately from the names, only for signatures whose details are shown publicly.",
     ]
@@ -372,6 +385,7 @@ test("a policy the team wrote in English gains the new paragraphs in English and
   expect(added).toMatch(/blocked by mistake/);
   expect(added).toMatch(/internal log/);
   expect(added).toMatch(/by hand/);
+  expect(added).toMatch(/log of sign-ups/);
   expect(added).toMatch(/GDPR/);
 
   const twice = upgradeStoredDocument(once, first.record).document;
@@ -465,4 +479,34 @@ test("a published privacy policy gains the block, Protokoll and hand-entry parag
     `${paragraph}<p>${handEntryPrivacy()}</p>`,
   );
   expect(() => cleanDocument(fixed)).not.toThrow();
+});
+
+test("a policy upgraded before the sign-up log gains its paragraph after the hand-entry paragraph, once", () => {
+  const log = `<p>${signupLogPrivacy(...SIGNUP_LOG_PLACEHOLDERS)}</p>`;
+  const handEntry = `<p>${handEntryPrivacy()}</p>`;
+  const current = sanitizeRich(
+    initialDocument().locales[DEFAULT_LANG].copy["legal.privacyHtml"],
+  );
+  expect(current).toContain(`${handEntry}${log}`);
+  // The team's own words, so the policy is not the default of its day.
+  const published = current
+    .replace(log, "")
+    .replace("</h4>", "</h4><p>Unser Team arbeitet nach der DS-GVO.</p>");
+  const stored = initialDocument();
+  stored.locales[DEFAULT_LANG].copy["legal.privacyHtml"] = published;
+  const { record } = upgradeStoredDocument(initialDocument(), null);
+  const before = {
+    ...record,
+    steps: { [DEFAULT_LANG]: ["earlier-defaults", "admin-disclosures"] },
+  };
+
+  const first = upgradeStoredDocument(stored, before);
+  const html = first.document.locales[DEFAULT_LANG].copy["legal.privacyHtml"];
+  expect(html).toBe(published.replace(handEntry, `${handEntry}${log}`));
+  const twice = upgradeStoredDocument(first.document, first.record).document;
+  expect(twice.locales[DEFAULT_LANG].copy["legal.privacyHtml"]).toBe(html);
+  expect(() => cleanDocument(twice)).not.toThrow();
+  expect(renderPrivacy(configFromDocument(twice, DEFAULT_LANG))).toContain(
+    "nach 7 Tagen, aus Sicherungskopien spätestens 48 Stunden später",
+  );
 });

@@ -49,11 +49,12 @@ export const firstSignerDetailsPrivacy =
 
 // What a policy written before these existed has to gain: removed fake
 // signatures and the block on their address, the admin's Protokoll and
-// consent notes, first signers added by hand, and the newsletter consent mail.
+// consent notes, first signers added by hand, the newsletter consent mail,
+// and the sign-up log.
 // German is what the default policy below uses. English is for a policy the
 // team wrote in English: the default itself is German for every language.
-// `years` and `days` are "{{signerRetentionYears}}" and "{{adminLogDays}}" in
-// a stored policy, filled in when the page is served.
+// In a stored policy each number is its placeholder, such as
+// "{{adminLogDays}}", filled in when the page is served.
 const DISCLOSURES = {
   de: {
     blockedAddress: (years) =>
@@ -62,6 +63,8 @@ const DISCLOSURES = {
       `Wenn unser Team eine Unterschrift in der Verwaltung ändert – etwa auf deinen Wunsch eine Angabe entfernt oder die Anzeige deines Namens ein- oder ausschaltet –, halten wir das in einem internen Protokoll mit dem alten und dem neuen Wert fest, damit wir Anfragen nachvollziehen können. Gibst du uns deine Zustimmung zur Veröffentlichung auf anderem Weg, etwa per E-Mail, vermerken wir das bei deiner Unterschrift. E-Mail-Adressen stehen nicht in diesem Protokoll. Die Einträge löschen wir nach ${days} Tagen, die alten und neuen Werte schon vorher, sobald die Unterschrift gelöscht wird. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DS-GVO (berechtigtes Interesse an einer nachvollziehbaren Bearbeitung deiner Anfragen).`,
     handEntry:
       "Erstunterzeichner*innen, die nicht über das Formular unterschrieben haben, tragen wir mit ihrer Zustimmung von Hand ein, etwa nach einem Telefonat oder einer E-Mail. Dafür speichern wir nur den Namen, das Datum und einen Vermerk über die Zustimmung, Organisation und Funktion nur, wenn die Person sie angibt, aber keine E-Mail-Adresse; diese Einträge erhalten keine E-Mails. Rechtsgrundlage ist die Einwilligung der Person (Art. 6 Abs. 1 lit. a DS-GVO). Sie kann sie jederzeit mit einer Nachricht an uns widerrufen, dann löschen wir den Eintrag; sonst gilt dieselbe Speicherdauer wie für Unterschriften.",
+    signupLog: (days, backupHours, heldHours) =>
+      `Damit niemand über unser Formular massenhaft E-Mails an fremde Adressen auslöst, führen wir ein Protokoll der Unterschriften. Zu jeder Unterschrift hält es fest, wann sie kam, wie unsere Prüfung ausging, die Domain der E-Mail-Adresse und Prüfwerte der IP-Adresse, ihres Netzbereichs und der Browser-Kennung. Die Prüfwerte berechnen wir mit einem geheimen Schlüssel. Aus ihnen lassen sich IP-Adresse und Browser nicht ablesen. Name und E-Mail-Adresse stehen nicht in diesem Protokoll. Die Einträge löschen wir nach ${days} Tagen, aus Sicherungskopien spätestens ${backupHours} Stunden später. Kommen in kurzer Zeit auffällig viele Unterschriften mit Adressen derselben Domain oder großer E-Mail-Anbieter, halten wir ihre Bestätigungs-E-Mails zurück, bis unser Team sie prüft. Ist eine solche Unterschrift nach ${heldHours} Stunden nicht bestätigt, löschen wir sie. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DS-GVO (berechtigtes Interesse daran, Missbrauch des Formulars abzuwehren).`,
     // What the block paragraph said of the checksum before, and says now.
     blockedAddressBefore:
       "speichern wir danach nur eine verschlüsselte Prüfsumme der Adresse, nicht die Adresse selbst.",
@@ -82,6 +85,8 @@ const DISCLOSURES = {
       `When our team changes a signature in the admin area – for example removes a detail at your request, or switches the display of your name on or off – we record this in an internal log with the old and the new value, so that we can trace requests. If you give us your consent to publication in another way, for example by email, we note that with your signature. The log holds no email addresses. We delete the entries after ${days} days, and the old and new values earlier, as soon as the signature is deleted. The legal basis is Art. 6(1)(f) GDPR (legitimate interest in handling your requests in a traceable way).`,
     handEntry:
       "First signers who did not sign through the form are added by us by hand, with their consent, for example after a phone call or an email. For this we store only the name, the date and a note about the consent, the organisation and function only if the person gives them, and no email address; these entries receive no emails. The legal basis is the consent of the person (Art. 6(1)(a) GDPR). They can withdraw it at any time with a message to us, and we then delete the entry; otherwise the same storage period applies as for signatures.",
+    signupLog: (days, backupHours, heldHours) =>
+      `So that nobody can use our form to send emails in bulk to other people's addresses, we keep a log of sign-ups. For each sign-up it records when it came, how our check turned out, the domain of the email address, and fingerprints of the IP address, of its network and of the browser identifier. We compute the fingerprints with a secret key. The IP address and the browser cannot be read from them. Names and email addresses are not in this log. We delete the entries after ${days} days, and from backups at most ${backupHours} hours later. When unusually many sign-ups with addresses of one domain or of large email providers arrive in a short time, we hold back their confirmation emails until our team has checked them. If such a sign-up is not confirmed after ${heldHours} hours, we delete it. The legal basis is Art. 6(1)(f) GDPR (legitimate interest in preventing misuse of the form).`,
     // No English default was ever shipped, so there is no old sentence to
     // recognise.
     newsletterConsent: {
@@ -100,6 +105,9 @@ export const adminLogPrivacy = (days, lang = "de") =>
   DISCLOSURES[lang].adminLog(days);
 
 export const handEntryPrivacy = (lang = "de") => DISCLOSURES[lang].handEntry;
+
+export const signupLogPrivacy = (days, backupHours, heldHours, lang = "de") =>
+  DISCLOSURES[lang].signupLog(days, backupHours, heldHours);
 
 export const newsletterConsentPrivacy = (lang = "de") =>
   DISCLOSURES[lang].newsletterConsent;
@@ -378,6 +386,13 @@ export function DefaultPrivacyBody({ config: cfg }) {
       <p>{blockedAddressPrivacy(privacy.signerRetentionYears)}</p>
       <p>{adminLogPrivacy(privacy.adminLogDays)}</p>
       <p>{handEntryPrivacy()}</p>
+      <p>
+        {signupLogPrivacy(
+          privacy.signupLogDays,
+          privacy.backupRetentionHours,
+          privacy.heldSignupHours,
+        )}
+      </p>
       <p>
         Wenn du zustimmst, dass dein Name öffentlich angezeigt wird, erscheinen
         dein Name
