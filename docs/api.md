@@ -17,7 +17,7 @@ Public read endpoints require a 30-minute session token from `/api/session` when
 | `GET`  | `/api/kreisverband-stats`         | Counts by regional affiliation.                                                                                                                              |
 | `GET`  | `/api/state-stats`                | Counts by German state.                                                                                                                                      |
 | `POST` | `/api/sign`                       | Submit a signature and queue its confirmation email.                                                                                                         |
-| `POST` | `/api/resend-verification`        | Queue another confirmation email for a pending signature.                                                                                                    |
+| `POST` | `/api/resend-verification`        | Queue another confirmation email for a pending signature, within the sign-up limits. A held signature gets none.                                             |
 | `GET`  | `/api/confirm/:token`             | Confirm a signature and redirect to its result page.                                                                                                         |
 | `GET`  | `/i/:code`                        | Invitation page, excluded from analytics. `#s=<token>` opens private invitation statistics.                                                                  |
 | `GET`  | `/api/invite/:code`               | `{firstName\|null}`. Limited to 30 requests per IP per 15 minutes.                                                                                           |
@@ -45,7 +45,9 @@ The four count endpoints cover signers whose name is public. With `features.publ
 
 The route requires a name of at least two characters and a valid email address. It trims text, strips HTML, and limits input lengths. Each IP can make 30 requests per 15 minutes. Excess requests receive 429 and a `Retry-After` header.
 
-A successful request queues a confirmation email as a durable job. Its UUID token expires `privacy.confirmationLinkHours` after the email went out, which defaults to 24 hours. Until the email goes out, the sign-up waits for `privacy.emailJobRetentionHours`. A second request for a pending address queues the same email again and restarts that wait, without changing the expiry of a link that already went out. The response is `{ok: true}` whether the email address is new or already registered.
+The [sign-up limits](security.md#sign-up-limits) then decide whether the confirmation email goes out. A network that already had `abuse.ipPerHour` accepted sign-ups in the last hour receives 429 with the `networkBusy` message and `Retry-After`, and nothing is stored. Every other request receives `{ok: true}`, whether the address is new, already registered, blocked, held, or over its mail limit. A request whose hidden `remarks` field is filled in also receives `{ok: true}`, and nothing is stored or sent.
+
+A request within the limits queues a confirmation email as a durable job. Its UUID token expires `privacy.confirmationLinkHours` after the email went out, which defaults to 24 hours. Until the email goes out, the sign-up waits for `privacy.emailJobRetentionHours`. An address gets `abuse.mailsPerAddressPerDay` sign-up emails in 24 hours, one by default, so a second request for a pending address within that time sends nothing. A later one queues the same email again and restarts that wait, without changing the expiry of a link that already went out.
 
 ### List public signers
 
@@ -126,6 +128,8 @@ Request bodies must be JSON objects. `null`, a list, or invalid JSON returns 400
 | ------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `POST`  | `/api/admin/login`                           | Takes `{password}`. Returns `{token}`, 401, or 429 with `Retry-After`. See [security](security.md#requests-and-authentication).                                                  |
 | `POST`  | `/api/admin/logout-everywhere`               | Ends every admin session, including the caller's.                                                                                                                                |
+| `GET`   | `/api/admin/abuse-settings`                  | Returns the [sign-up limits](security.md#sign-up-limits) in effect (`settings`), the config's `defaults`, and the team's `overrides`.                                            |
+| `POST`  | `/api/admin/abuse-settings`                  | Takes the keys to change. `null` resets a key to its default. Returns the same as `GET` plus `changed`, and logs `settings.abuse`. 400 for an unknown key or invalid value.      |
 | `GET`   | `/api/admin/backup`                          | Returns `lastSuccessAt`, `lastSuccessBytes`, `lastError`, `lastErrorAt`, `expiredRestorePoint`, and `retentionHours`. See [backups](operations.md#backups).                      |
 | `POST`  | `/api/admin/signers/:id/remove`              | Erases the signature and blocks its mailbox. Returns `variants`: other sign-ups of the same mailbox (plus tags, Gmail dots) with `id`, `name`, `email`, `verified`, `createdAt`. |
 | `POST`  | `/api/admin/signers/remove`                  | Takes `{ids}` (at most 100). Does the same for each in one transaction. Returns `removed` and the `variants` left.                                                               |

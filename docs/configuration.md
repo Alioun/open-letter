@@ -14,6 +14,7 @@ After the first publication, the database supplies published content and templat
 | `theme`                 | Colors, fonts, spacing, borders, and shadows. See below.                                                                              |
 | `meta`                  | Page title, descriptions, canonical URL, social metadata, favicon, JSON-LD `schemaAbout`, and optional external `analytics` settings. |
 | `privacy`               | Retention periods and link lifetimes. The server enforces them and the privacy policy quotes them.                                    |
+| `abuse`                 | Limits on sign-ups and their confirmation mails, and the freemail list. See [sign-up limits](security.md#sign-up-limits).             |
 | `hero`                  | Optional kicker, headline lines, optional description and artwork, buttons, counter labels, and initial `milestones`.                 |
 | `nav`, `navCta`, `list` | Navigation items, main navigation button, and signer-list heading.                                                                    |
 | `sign`                  | Heading, participation criteria, privacy note, form copy, and optional field definitions.                                             |
@@ -27,7 +28,7 @@ After the first publication, the database supplies published content and templat
 | `languages`, `i18n`     | Enabled languages and overrides when `features.multiLanguage` is enabled.                                                             |
 | `previousDefaults`      | Earlier texts of this file by copy path, for a site that started on an earlier version. See [changed defaults](#changed-defaults).    |
 
-`legal.privacyHtml` replaces the default privacy policy with your own, as HTML. The server completes it as it completes a policy a team wrote in the admin. It adds the paragraphs on blocked addresses, the admin log, and first signers added by hand, and the statements about the optional fields of the form, as far as your policy lacks them. A new site stores your policy with these additions. A site whose team has not edited the policy follows the config when you change the policy or the form. The additions are German or English, as the next paragraph says, so state `legal.privacyLanguage` with a policy in another language than the letter's.
+`legal.privacyHtml` replaces the default privacy policy with your own, as HTML. The server completes it as it completes a policy a team wrote in the admin. It adds the paragraphs on blocked addresses, the admin log, first signers added by hand, and the sign-up log, and the statements about the optional fields of the form, as far as your policy lacks them. A new site stores your policy with these additions. A site whose team has not edited the policy follows the config when you change the policy or the form. The additions are German or English, as the next paragraph says, so state `legal.privacyLanguage` with a policy in another language than the letter's.
 
 `legal.privacyLanguage` states the language of the privacy policy, `"de"` or `"en"`. The server writes in that language when it has to add text to a policy the team edited. Without the key, the server decides once: German for a site that starts on the default policy, which is German for every language. Set the key when the team replaces the default with a policy in another language. In a letter with several languages, set it per language under `i18n.<lang>.legal`. See [publishing](publishing.md#storage-and-application-controls).
 
@@ -176,7 +177,7 @@ When multilingual support is disabled, `languages` and `i18n` are ignored.
 
 Open `/<ADMIN_PATH>` to publish content, layouts, appearance, metadata, CSS, and email templates. Changes stay in a browser draft until publication. The server stores no drafts.
 
-The admin also manages campaigns, signature goals, email delivery, optional statistics, and enabled meeting settings. Goals start from `hero.milestones`, then live in `app_settings` and appear through `/api/stats`. See [publishing and email administration](publishing.md) for approval and recovery behavior.
+The admin also manages campaigns, signature goals, email delivery, optional statistics, the sign-up limits, and enabled meeting settings. Goals start from `hero.milestones`, then live in `app_settings` and appear through `/api/stats`. See [publishing and email administration](publishing.md) for approval and recovery behavior.
 
 ## Environment variables
 

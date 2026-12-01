@@ -22,6 +22,27 @@ Confirmation and deletion links use UUID tokens. They expire after `privacy.conf
 
 The server sends mail through generic SMTP, mailbox.org, Resend or Scaleway Transactional Email. SMTP always uses certificate-validated TLS. Resend and Scaleway are reached over HTTPS, at `api.resend.com` and `api.scaleway.com` in the `fr-par` region. Their hosts are fixed in code, so a saved profile cannot send the API key to another server. Scaleway authenticates with the `X-Auth-Token` header and a project ID. Its processor is Scaleway SAS, and it processes the mail in France. Saved keys never appear in settings, previews or diagnostics. Diagnostics keep a category and the status code, never the error text or a recipient.
 
+## Sign-up limits
+
+The sign-up form makes the server mail the address it is given. So that nobody can use it to mail people in bulk who never signed, `server/signup-guard.js` decides for every sign-up whether its confirmation mail goes out. It runs inside the job transaction, one sign-up at a time, so two sign-ups cannot both take the last free place under a limit.
+
+| Key in `abuse`          | Default | What it limits                                                                                                                                                                                                                                           |
+| ----------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ipPerHour`             | 10      | Accepted sign-ups per network in an hour. A network is an IPv4 address or an IPv6 /64. The count lives in memory. Over the limit, the answer is 429 with `Retry-After` and the `networkBusy` message, which suggests mobile data, and nothing is stored. |
+| `domainPerHour`         | 5       | Confirmation mails in an hour to one registrable domain that is not freemail, its subdomains included. Over the limit, the sign-up is stored and its mail held.                                                                                          |
+| `freemailDomainPerHour` | 40      | The same for one freemail domain.                                                                                                                                                                                                                        |
+| `freemailPerHour`       | 100     | Confirmation mails in an hour to all freemail domains together. Over the limit, the mail is held.                                                                                                                                                        |
+| `mailsPerAddressPerDay` | 1       | Sign-up mails to one address in 24 hours, spaced 24 hours divided by the limit apart. Over the limit, nothing is stored or sent. The resend button in the modal after signing follows this limit too.                                                    |
+| `notMePerHour`          | 3       | Reserved for the "Nicht ich" alert, which no route reads yet.                                                                                                                                                                                            |
+
+`config/freemail.js` lists about 30 freemail domains. `tldts` finds an address's registrable domain, so `mail.bundestag.de` counts as `bundestag.de`. A held sign-up gets no mail and is deleted after `privacy.heldSignupHours`, 72 by default. Every answer except the 429 is the usual success, so the form does not tell whether an address is new, signed, blocked or held.
+
+The form has a hidden field, `remarks`, that people never see. A request that fills it in, or one for a blocked address, gets the usual success, and nothing is stored or sent. Neither takes a place in the network's count.
+
+A letter sets its own defaults under `abuse` in its config, and `abuse.freemail` replaces the freemail list. The team overrides any of them with `POST /api/admin/abuse-settings`. The server keeps only the overrides, under `abuse:settings` in `app_settings`, and writes each change to the admin log as `settings.abuse`.
+
+Every decision writes a row to `signup_log`: the time, the event and its reason, the registrable domain, whether it is freemail, and HMAC hashes of the IP address, of its /24 or /48 prefix and of the user agent. The hash key derives from `DATABASE_ENCRYPTION_KEY`. No name or address is stored. The domain and freemail counts read this log, so a restart forgets none of them. Rows are deleted after `privacy.signupLogDays`, 7 by default.
+
 ## Database encryption
 
 `@journeyapps/sqlcipher` provides SQLite with SQLCipher through N-API. Each connection applies `PRAGMA key` before any other statement and checks `PRAGMA cipher_version`. The app refuses to proceed if encryption is unavailable. The database, its write-ahead log, and backup snapshots are encrypted. Database access uses the driver's asynchronous API.

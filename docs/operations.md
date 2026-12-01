@@ -178,6 +178,8 @@ Set retention periods and link lifetimes in the letter's `privacy` configuration
 | `erasureLogDays`         | 7       | Hashed erasure and opt-out records remain available for restoration. Must cover backup retention.                                                                                            |
 | `deliveryLogDays`        | 30      | Delivery records prevent repeat sending after interruption. They expire after this period, which also limits campaign retries.                                                               |
 | `adminLogDays`           | 30      | Entries of the admin log (Protokoll) are deleted after this many days; old and new values of a signature edit go earlier, with the signature. The privacy policy states this period.         |
+| `signupLogDays`          | 7       | Rows of the sign-up log, which holds hashes and domains and no addresses, are deleted after this many days. See [sign-up limits](security.md#sign-up-limits).                                |
+| `heldSignupHours`        | 72      | A sign-up whose confirmation mail a limit held is deleted after this many hours.                                                                                                             |
 
 ### Sign-ups lost without a confirmation mail
 
