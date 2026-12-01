@@ -1435,8 +1435,18 @@ input[type="file"]::file-selector-button {
 .abuse-limits input {
   max-width: 140px;
 }
-.abuse-alert-to input {
+.abuse-alert-to input,
+.abuse-bot-check input {
   max-width: 420px;
+}
+.abuse-bot-check .admin-choice {
+  min-width: 260px;
+}
+.abuse-bot-check small {
+  max-width: 68ch;
+}
+.abuse-key-check > div:empty {
+  display: none;
 }
 .abuse-preview h3 {
   margin: 8px 0 8px;

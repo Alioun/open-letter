@@ -105,33 +105,46 @@ export function HeldBanner({ queue, api, onOpen, onEnded }) {
         onEnded={onEnded}
       />
     );
-  if (!queue?.total) return null;
+  // While proof-of-work costs more after a wave (server/bot-check.js), the
+  // banner says so too, also with nothing held.
+  const raised = queue?.powRaisedUntil;
+  if (!queue?.total && !raised) return null;
   return (
     <section
       className="admin-delivery-warning"
-      aria-label="Zurückgehaltene Bestätigungsmails"
+      aria-label={
+        queue.total > 0 ? "Zurückgehaltene Bestätigungsmails" : "Bot-Prüfung"
+      }
     >
       <div className="admin-delivery-summary">
         <p role="status">
-          <strong>
-            {count(
-              queue.total,
-              "Bestätigungsmail zurückgehalten.",
-              "Bestätigungsmails zurückgehalten.",
-            )}
-          </strong>{" "}
-          Ungewöhnlich viele Anmeldungen gingen an dieselben Domains. Prüfe, ob
-          es echte Unterschriften sind, bevor die Mails rausgehen.
-          {queue.expiringSoon > 0 &&
-            ` ${count(queue.expiringSoon, "Anmeldung verfällt", "Anmeldungen verfallen")} in den nächsten 12 Stunden.`}
+          {queue.total > 0 && (
+            <>
+              <strong>
+                {count(
+                  queue.total,
+                  "Bestätigungsmail zurückgehalten.",
+                  "Bestätigungsmails zurückgehalten.",
+                )}
+              </strong>{" "}
+              Die Regeln gegen Missbrauch haben sie angehalten. Prüfe, ob es
+              echte Unterschriften sind, bevor die Mails rausgehen.
+              {queue.expiringSoon > 0 &&
+                ` ${count(queue.expiringSoon, "Anmeldung verfällt", "Anmeldungen verfallen")} in den nächsten 12 Stunden.`}{" "}
+            </>
+          )}
+          {raised &&
+            `Bis ${clock(raised)} Uhr ist die Bot-Prüfung aufwendiger: Browser rechnen etwa viermal so lange, bevor das Formular abgeschickt wird.`}
         </p>
-        <Button
-          type="button"
-          className="admin-button admin-button--small"
-          onClick={onOpen}
-        >
-          Anmeldungen prüfen
-        </Button>
+        {queue.total > 0 && (
+          <Button
+            type="button"
+            className="admin-button admin-button--small"
+            onClick={onOpen}
+          >
+            Anmeldungen prüfen
+          </Button>
+        )}
       </div>
     </section>
   );

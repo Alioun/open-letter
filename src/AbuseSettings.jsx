@@ -1,9 +1,11 @@
-// "Schutz vor Missbrauch": the sign-up limits, the freemail list and the
-// recipient of the alert mail (server/abuse-settings.js). A value equal to
-// the letter's default is saved as no override, so a new default reaches it.
-import { useEffect, useRef, useState } from "react";
+// "Schutz vor Missbrauch": the sign-up limits, the freemail list, the bot
+// check and the recipient of the alert mail (server/abuse-settings.js). A
+// value equal to the letter's default is saved as no override, so a new
+// default reaches it.
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@base-ui/react/button";
-import { Notice } from "./ui.jsx";
+import { Choice, Notice } from "./ui.jsx";
+import { loadTurnstile } from "./BotCheck.jsx";
 
 const LIMITS = [
   [
@@ -26,6 +28,19 @@ const LIMITS = [
   ["notMePerHour", "„Nicht ich“-Meldungen pro Stunde bis zur Warnmail", null],
 ];
 
+const BOT_CHECKS = [
+  [
+    "pow",
+    "Proof-of-Work",
+    "Der Browser rechnet vor dem Absenden etwa eine Sekunde lang. Es gehen keine Daten an Dritte. Nach einer Welle zurückgehaltener Mails rechnet er eine Stunde lang etwa viermal so lange.",
+  ],
+  [
+    "turnstile",
+    "Cloudflare Turnstile",
+    "Cloudflare prüft den Browser, sobald jemand das Formular ausfüllt. Die Datenschutzerklärung nennt Cloudflare dann als Auftragsverarbeiter.",
+  ],
+];
+
 const domainList = (text) =>
   text
     .split(/[\s,;]+/)
@@ -34,17 +49,22 @@ const domainList = (text) =>
 const sameList = (a, b) =>
   a.length === b.length && a.every((entry, n) => entry === b[n]);
 
-function formOf(settings) {
+function formOf({ settings, turnstile }) {
   return {
     ...Object.fromEntries(LIMITS.map(([key]) => [key, String(settings[key])])),
     freemail: settings.freemail.join(", "),
     alertTo: settings.alertTo,
+    botCheck: settings.botCheck,
+    siteKey: turnstile.siteKey,
+    secret: "",
+    // What the key check's widget got with the pasted site key.
+    token: "",
   };
 }
 
 // What the form changes against the saved settings. A value back at the
 // letter's default goes as null.
-function changesOf(form, { settings, defaults }) {
+function changesOf(form, { settings, defaults, turnstile }) {
   const changes = {};
   for (const [key] of LIMITS) {
     const value = Number(form[key]);
@@ -57,10 +77,83 @@ function changesOf(form, { settings, defaults }) {
   const alertTo = form.alertTo.trim();
   if (alertTo !== settings.alertTo)
     changes.alertTo = alertTo === defaults.alertTo ? null : alertTo;
+  if (form.botCheck !== settings.botCheck)
+    changes.botCheck =
+      form.botCheck === defaults.botCheck ? null : form.botCheck;
+  // The secret is never sent back, so a filled-in field is a new one.
+  const siteKey = form.siteKey.trim();
+  if (siteKey !== turnstile.siteKey || form.secret.trim())
+    changes.turnstile = {
+      siteKey,
+      secret: form.secret.trim(),
+      token: form.token,
+    };
   return changes;
 }
 
 const wrongLimit = (value) => !/^[1-9]\d*$/.test(value.trim());
+const likeSiteKey = (value) => /^[\w-]{8,100}$/.test(value.trim());
+
+// A Turnstile widget with the pasted site key. Its token goes along with
+// the keys, and the server saves them only when the token passes with the
+// secret. Cloudflare checks the token once, so the card renders a new
+// widget after every save attempt.
+function KeyCheck({ siteKey, onToken }) {
+  const box = useRef(null);
+  const [state, setState] = useState("loading");
+  useEffect(() => {
+    let widget = null;
+    let gone = false;
+    onToken("");
+    loadTurnstile()
+      .then(() => {
+        if (gone) return;
+        widget = window.turnstile.render(box.current, {
+          sitekey: siteKey,
+          action: "key-check",
+          language: "de",
+          callback: (token) => {
+            onToken(token);
+            setState("ready");
+          },
+          "expired-callback": () => {
+            onToken("");
+            setState("loading");
+          },
+          "error-callback": () => {
+            onToken("");
+            setState("error");
+            return true;
+          },
+        });
+      })
+      .catch(() => !gone && setState("blocked"));
+    return () => {
+      gone = true;
+      if (widget != null) window.turnstile.remove(widget);
+    };
+  }, [siteKey, onToken]);
+  return (
+    <div className="field abuse-key-check">
+      <span className="admin-label">Prüfung der Schlüssel</span>
+      <div ref={box} />
+      <small aria-live="polite">
+        {
+          {
+            loading:
+              "Cloudflare prüft diesen Browser mit dem Websiteschlüssel. Danach kannst du speichern.",
+            ready:
+              "Das Widget hat geantwortet. Beim Speichern prüft der Server die Antwort mit dem geheimen Schlüssel.",
+            error:
+              "Cloudflare hat das Widget nicht geladen. Prüf den Websiteschlüssel und ob diese Domain im Dashboard bei den Hostnamen des Widgets steht.",
+            blocked:
+              "Das Skript von Cloudflare ließ sich nicht laden. Prüf die Verbindung oder einen Werbeblocker und lade die Seite neu.",
+          }[state]
+        }
+      </small>
+    </div>
+  );
+}
 
 export default function AbuseSettings({ api, onDirtyChange }) {
   const [saved, setSaved] = useState(null);
@@ -69,6 +162,8 @@ export default function AbuseSettings({ api, onDirtyChange }) {
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
+  // Counts save attempts, so the key check gets a fresh token after each.
+  const [attempt, setAttempt] = useState(0);
   const feedback = useRef(null);
 
   async function load() {
@@ -77,7 +172,7 @@ export default function AbuseSettings({ api, onDirtyChange }) {
       if (!response.ok) throw new Error();
       const next = await response.json();
       setSaved(next);
-      setForm(formOf(next.settings));
+      setForm(formOf(next));
       setReadError(false);
       return next;
     } catch {
@@ -103,6 +198,10 @@ export default function AbuseSettings({ api, onDirtyChange }) {
     setStatus("");
     setForm((current) => ({ ...current, [key]: event.target.value }));
   };
+  const setToken = useCallback(
+    (token) => setForm((current) => ({ ...current, token })),
+    [],
+  );
 
   async function save(event) {
     event.preventDefault();
@@ -133,10 +232,13 @@ export default function AbuseSettings({ api, onDirtyChange }) {
       );
     } finally {
       setBusy(false);
+      if (changes.turnstile) setAttempt((n) => n + 1);
     }
   }
 
+  const botCheckId = useId();
   const preview = saved?.alertPreview;
+  const chosen = BOT_CHECKS.find(([kind]) => kind === form?.botCheck);
   return (
     <form
       className="admin-card admin-card--wide"
@@ -212,6 +314,72 @@ export default function AbuseSettings({ api, onDirtyChange }) {
               Hauptdomain: mail.bundestag.de zählt als bundestag.de.
             </small>
           </label>
+          <div className="abuse-bot-check">
+            <div className="field">
+              <label htmlFor={botCheckId}>Bot-Prüfung</label>
+              <Choice
+                id={botCheckId}
+                label="Bot-Prüfung"
+                value={form.botCheck}
+                disabled={busy}
+                options={BOT_CHECKS.map(([kind, label]) => [kind, label])}
+                onChange={(botCheck) => {
+                  setStatus("");
+                  setForm((current) => ({ ...current, botCheck }));
+                }}
+              />
+              <small>
+                {chosen[2]}{" "}
+                {form.botCheck === saved.defaults.botCheck
+                  ? "Standard."
+                  : `Standard: ${BOT_CHECKS.find(([kind]) => kind === saved.defaults.botCheck)[1]}.`}
+              </small>
+            </div>
+            {form.botCheck === "turnstile" && (
+              <>
+                <label className="field">
+                  Websiteschlüssel
+                  <input
+                    value={form.siteKey}
+                    autoComplete="off"
+                    spellCheck={false}
+                    disabled={busy}
+                    onChange={set("siteKey")}
+                  />
+                </label>
+                <label className="field">
+                  Geheimer Schlüssel
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    value={form.secret}
+                    placeholder={
+                      saved.turnstile.hasSecret
+                        ? "Gespeichert. Leer lassen, um ihn zu behalten."
+                        : "Secret Key aus dem Cloudflare-Dashboard"
+                    }
+                    disabled={busy}
+                    onChange={set("secret")}
+                  />
+                  <small>
+                    Beide Schlüssel stehen im Cloudflare-Dashboard unter
+                    Turnstile. Gespeichert wird nur ein Paar aus demselben
+                    Widget. Angezeigt wird der geheime Schlüssel danach nicht
+                    mehr.
+                    {saved.turnstile.source === "env" &&
+                      " Gerade gelten die Schlüssel aus der Serverumgebung. Was du hier einträgst, ersetzt sie."}
+                  </small>
+                </label>
+                {changes.turnstile && likeSiteKey(form.siteKey) && (
+                  <KeyCheck
+                    key={`${form.siteKey.trim()} ${attempt}`}
+                    siteKey={form.siteKey.trim()}
+                    onToken={setToken}
+                  />
+                )}
+              </>
+            )}
+          </div>
           <label className="field abuse-alert-to">
             Warnmail an
             <input
