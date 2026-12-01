@@ -9,6 +9,14 @@ try {
       newSigners: await count(
         "SELECT COUNT(*) n FROM signers WHERE email LIKE 'lt-%@load.test'",
       ),
+      heldSigners: await count(
+        "SELECT COUNT(*) n FROM signers WHERE email LIKE 'lt-%@load.test' AND held_reason IS NOT NULL",
+      ),
+      signupLog: await db
+        .query(
+          "SELECT event,reason,COUNT(*) n FROM signup_log GROUP BY event,reason ORDER BY event,reason",
+        )
+        .all(),
       pending: await count(
         "SELECT COUNT(*) n FROM _honker_live WHERE queue='emails'",
       ),

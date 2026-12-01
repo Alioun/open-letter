@@ -9,6 +9,7 @@ import {
   powAnswer,
 } from "./fixtures/bot-check.js";
 import { uiDefaults } from "../config/ui.js";
+import { signupIp, solvePowAnswers } from "../loadtest/pow-answers.js";
 
 let server;
 let token;
@@ -75,6 +76,29 @@ test("a solved challenge sends, and the same answer again asks the person to sen
   ).toEqual([
     { event: "mailed", reason: null },
     { event: "bot-fail", reason: "reused" },
+  ]);
+});
+
+test("the load test's answers, solved from the app's own challenges, send once 3 seconds old", async () => {
+  const { answers } = await solvePowAnswers(server.origin, 2);
+  await Bun.sleep(3100);
+  for (const [n, altcha] of answers.entries()) {
+    const email = `last-${n}@lasttest.de`;
+    const sent = await server.request("/api/sign", {
+      method: "POST",
+      headers: { "X-Forwarded-For": signupIp(n) },
+      body: { name: "Last Test", email, agree: true, altcha },
+    });
+    expect(sent.status).toBe(200);
+    expect(await outcome(email)).toEqual({ reason: null, grp: null });
+  }
+  expect(
+    await query(
+      "SELECT event, reason FROM signup_log WHERE domain = 'lasttest.de'",
+    ),
+  ).toEqual([
+    { event: "mailed", reason: null },
+    { event: "mailed", reason: null },
   ]);
 });
 

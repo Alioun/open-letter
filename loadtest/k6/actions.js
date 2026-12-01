@@ -2,6 +2,7 @@ import http from "k6/http";
 import { check } from "k6";
 import exec from "k6/execution";
 import { Counter } from "k6/metrics";
+import { SharedArray } from "k6/data";
 import { BASE, ipFor, sessionToken } from "./lib.js";
 
 let assetPaths = null;
@@ -126,6 +127,13 @@ export function search(ip, tags) {
   check(res, { "search 200": (r) => r.status === 200 });
 }
 
+// Solved proof-of-work answers, the nth for sign-up n (pow-answers.js). The
+// runner writes them before each run. Without them every sign-up's mail is
+// held as a bot's.
+const powAnswers = __ENV.POW_ANSWERS
+  ? new SharedArray("pow", () => JSON.parse(open(__ENV.POW_ANSWERS)))
+  : [];
+
 // The HTTP response covers the DB write and durable enqueue. The runner checks
 // completed SMTP delivery and an empty queue separately after traffic stops.
 const KVS = [
@@ -139,7 +147,19 @@ const KVS = [
 ];
 export function signup(tags) {
   const n = exec.scenario.iterationInTest;
+  // Each sign-up comes from its own address, as the proxy reports it in
+  // X-Forwarded-For (server/client-ip.js), so the per-network limits count
+  // each person once.
   const ip = ipFor(2_000_000 + n);
+  // The form fetches its challenge on first focus. The answer sent is one
+  // solved ahead from the same address, since k6 cannot solve one in time.
+  const challenge = http.get(`${BASE}/api/bot-check/challenge`, {
+    headers: { "X-Forwarded-For": ip },
+    tags: { ...tags, name: "/api/bot-check/challenge" },
+  });
+  check(challenge, { "challenge issued": (r) => r.status === 200 });
+  const altcha = powAnswers[n];
+  check(altcha, { "pow answer ready": (a) => Boolean(a) });
   const res = http.post(
     `${BASE}/api/sign`,
     JSON.stringify({
@@ -149,9 +169,10 @@ export function signup(tags) {
       occupation: n % 2 ? "Pflegekraft" : "",
       newsletter: n % 3 !== 0,
       agree: true,
+      altcha,
     }),
     {
-      headers: { "Content-Type": "application/json", "X-Real-IP": ip },
+      headers: { "Content-Type": "application/json", "X-Forwarded-For": ip },
       tags: { ...tags, name: "/api/sign" },
     },
   );

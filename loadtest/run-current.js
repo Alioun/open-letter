@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // Owns one disposable Compose project. All results, including failures, are
 // retained; cleanup can only remove this process's containers and volumes.
-import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { cpus, totalmem, release, arch } from "node:os";
 import assert from "node:assert/strict";
@@ -17,6 +17,22 @@ const tiers = (process.env.TIERS || "0.5:512m 1:1g").split(/\s+/);
 const repeats = Number(process.env.REPEATS || 5);
 const dataset = Number(process.env.DATASET || 100000);
 const hold = Number(process.env.HOLD || 60);
+// Every answer is solved before traffic starts, and the server accepts a
+// challenge for 30 minutes (POW_LIFETIME_MS in server/bot-check.js). A run
+// whose workload would outlast its first answer fails before it starts.
+const POW_LIFETIME_MS = 30 * 60 * 1000;
+if (hold * 1000 > POW_LIFETIME_MS - 10 * 60 * 1000)
+  throw new Error(
+    `HOLD=${hold} would outlast the bot-check answers solved before it; keep it under 1200 seconds`,
+  );
+const signupRate = Number(process.env.SIGNUP_RATE || 1);
+// Every sign-up goes to @load.test, the one domain Mailpit accepts. Each run
+// raises that domain's hourly mail limit above its sign-ups, as an admin
+// would before a campaign, so the guard runs every check and logs every
+// sign-up without holding its mail. The k6 sign-ups use one address each,
+// so the per-network limit keeps its default.
+const signups = Math.ceil(hold * signupRate);
+const abuseSettings = { domainPerHour: 2 * signups };
 assert(
   Number.isInteger(dataset) && dataset > 0,
   "DATASET must be a positive integer",
@@ -204,6 +220,9 @@ try {
         hostUptimeBefore: (await command(["uptime"])).stdout.trim(),
       };
       let sampler, sampling, cid;
+      // Under raw/, which git ignores. Removed after the run: each answer
+      // counts once.
+      const powFile = join(raw, `${name}.pow.json`);
       try {
         await command(dc("stop", "app"), { allowFailure: true });
         await compose(
@@ -261,6 +280,10 @@ try {
           })
         ).token;
         assert(token);
+        await api("/api/admin/abuse-settings", {
+          method: "POST",
+          body: abuseSettings,
+        });
         const publication = await api("/api/admin/publication");
         await api("/api/admin/statistics", {
           method: "PUT",
@@ -292,6 +315,34 @@ try {
           method: "DELETE",
         });
         assert(cleared.ok);
+        // Ten spare answers in case k6 starts one sign-up more than planned.
+        // The 3-second pause below also keeps the first answer older than
+        // the guard's fast-form time.
+        const solving = Date.now();
+        const pow = JSON.parse(
+          (
+            await command([
+              "docker",
+              "run",
+              "--rm",
+              "--network",
+              `${project}_default`,
+              "-v",
+              `${process.cwd()}:/app/loadtest:ro`,
+              env.LOADTEST_IMAGE,
+              "bun",
+              "loadtest/pow-answers.js",
+              "http://app:3000",
+              String(signups + 10),
+            ])
+          ).stdout,
+        );
+        result.pow = { cost: pow.cost, solveMs: Date.now() - solving };
+        assert(
+          Date.now() + 3000 + hold * 1000 + 60_000 < solving + POW_LIFETIME_MS,
+          "The first bot-check answer would expire before the workload ends",
+        );
+        writeFileSync(powFile, JSON.stringify(pow.answers));
         env.ADMIN_TOKEN = token;
         env.RUN_ID = crypto.randomUUID();
         await sleep(3000);
@@ -309,7 +360,9 @@ try {
           "-e",
           `TABS=${process.env.TABS || 1000}`,
           "-e",
-          `SIGNUP_RATE=${process.env.SIGNUP_RATE || 1}`,
+          `SIGNUP_RATE=${signupRate}`,
+          "-e",
+          `POW_ANSWERS=/results/${out.split("/").at(-1)}/raw/${name}.pow.json`,
           "-e",
           `TEMPLATE_ID=${initial.templateId}`,
           "-e",
@@ -436,11 +489,14 @@ try {
           "Statistics must account for every successful document request",
         );
         assert.equal(load.code, 0, "k6 thresholds or execution failed");
-        assert(
-          accepted >= hold * Number(process.env.SIGNUP_RATE || 1),
-          "Missing signup iterations",
-        );
+        assert(accepted >= signups, "Missing signup iterations");
         assert.equal(work.newSigners, accepted);
+        assert.equal(work.heldSigners, 0, "The guard held sign-up mail");
+        assert.deepEqual(
+          work.signupLog,
+          [{ event: "mailed", reason: null, n: accepted }],
+          "Every sign-up must log one mailed decision",
+        );
         assert.equal(work.signers, dataset + accepted);
         assert.equal(work.pending, 0);
         assert.equal(work.dead, 0);
@@ -467,6 +523,7 @@ try {
         result.passed = false;
         result.error = error.message;
       } finally {
+        rmSync(powFile, { force: true });
         if (sampler) {
           sampler.kill();
           await sampler.exited;

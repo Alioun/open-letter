@@ -77,12 +77,29 @@ const measurements = runs.map((run) => {
         1000,
     }),
     ...(summary && {
-      p95: Object.fromEntries(
-        ["visitors", "signatures", "searches", "admin"].map((name) => [
-          name,
-          summary[`http_req_duration{scenario:${name}}`]["p(95)"],
-        ]),
-      ),
+      p95: {
+        ...Object.fromEntries(
+          ["visitors", "searches", "admin"].map((name) => [
+            name,
+            summary[`http_req_duration{scenario:${name}}`]["p(95)"],
+          ]),
+        ),
+        // The submission alone, comparable with runs before the bot check,
+        // and the challenge the form fetches first. Runs from before the bot
+        // check have the scenario's figure only, which then was the
+        // submission alone.
+        signatures: (summary[
+          "http_req_duration{scenario:signatures,name:/api/sign}"
+        ] ?? summary["http_req_duration{scenario:signatures}"])["p(95)"],
+        ...(summary[
+          "http_req_duration{scenario:signatures,name:/api/bot-check/challenge}"
+        ] && {
+          botChallenge:
+            summary[
+              "http_req_duration{scenario:signatures,name:/api/bot-check/challenge}"
+            ]["p(95)"],
+        }),
+      },
       requests: summary.http_reqs.count,
       failedRequests: summary.http_req_failed.passes,
       checksFailed: summary.checks.fails,
@@ -119,12 +136,20 @@ const configurations = environment.tiers.map((tier) => {
     generatorCpuPeak: stat("generatorCpuPeak"),
     drainMs: stat("drainMs"),
     ...(measured.length && {
-      p95: Object.fromEntries(
-        ["visitors", "signatures", "searches", "admin"].map((name) => [
-          name,
-          range(measured.map((r) => r.p95[name])),
-        ]),
-      ),
+      p95: {
+        ...Object.fromEntries(
+          ["visitors", "signatures", "searches", "admin"].map((name) => [
+            name,
+            range(measured.map((r) => r.p95[name])),
+          ]),
+        ),
+        // Only runs since the bot check measure the challenge on its own.
+        ...(measured.some((r) => Number.isFinite(r.p95.botChallenge)) && {
+          botChallenge: range(
+            measured.map((r) => r.p95.botChallenge).filter(Number.isFinite),
+          ),
+        }),
+      },
       requests: measured.reduce((sum, r) => sum + r.requests, 0),
       failedRequests: measured.reduce((sum, r) => sum + r.failedRequests, 0),
       droppedIterations: measured.reduce(

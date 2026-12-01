@@ -3,9 +3,10 @@ import exec from "k6/execution";
 
 export const BASE = __ENV.BASE_URL || "http://app:3000";
 
-// A distinct client IP per VU (visitors) or per iteration (sign-ups), passed as
-// X-Real-IP (app runs with TRUST_PROXY=true like behind Dokploy's proxy) so the
-// per-IP rate limits behave as they would for many real people.
+// A distinct client IP per VU (visitors) or per iteration (sign-ups). Sign-ups
+// send it as X-Forwarded-For, the header the app reads behind its proxy
+// (TRUST_PROXY=true, server/client-ip.js), so the per-network sign-up limits
+// count each one once. Reads still send X-Real-IP, which the app ignores.
 export function ipFor(n) {
   return `10.${(n >> 16) & 255}.${(n >> 8) & 255}.${n & 255}`;
 }

@@ -56,7 +56,12 @@ export const options = {
     http_req_failed: ["rate<0.01"],
     checks: ["rate==1"],
     "http_req_duration{scenario:visitors}": ["p(95)<500"],
-    "http_req_duration{scenario:signatures}": ["p(95)<1000"],
+    // The submission alone, as before the bot check. The challenge the form
+    // fetches first is reported on its own.
+    "http_req_duration{scenario:signatures,name:/api/sign}": ["p(95)<1000"],
+    "http_req_duration{scenario:signatures,name:/api/bot-check/challenge}": [
+      "p(95)<1000",
+    ],
     "http_req_duration{scenario:admin}": ["p(95)<1000"],
     "http_req_duration{scenario:searches}": ["p(95)<1000"],
     dropped_iterations: ["count==0"],
