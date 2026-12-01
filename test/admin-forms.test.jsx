@@ -107,6 +107,45 @@ test("saving a replacement reports success while active delivery is paused", asy
   );
 });
 
+test("a Scaleway profile asks for the project id and keeps its fixed region", async () => {
+  const candidate = {
+    provider: "scaleway",
+    from: "brief@example.org",
+    user: "6f2a0c1e-4b7d-4e2a-9c3f-1a2b3c4d5e6f",
+    host: "api.scaleway.com",
+    processor: "Scaleway SAS",
+    region: "France (fr-par)",
+    hasCredential: true,
+  };
+  const state = { source: "admin", revision: 2, candidate, ready: false };
+  const saved = [];
+  const api = async (path, options) => {
+    if (!options) return Response.json(state);
+    saved.push(JSON.parse(options.body));
+    return Response.json({ ...state, revision: 3 });
+  };
+  await act(async () => root.render(<EmailSetup api={api} />));
+  const labels = [...document.querySelectorAll("label")].map(
+    (l) => l.textContent,
+  );
+  expect(labels.some((l) => l.startsWith("Projekt-ID"))).toBe(true);
+  expect(labels.some((l) => l.startsWith("Scaleway-API-Schlüssel"))).toBe(
+    true,
+  );
+  expect(labels.some((l) => l.startsWith("SMTP-Server"))).toBe(false);
+  expect(document.body.textContent).toContain("Region fr-par");
+  await act(async () => {
+    document
+      .querySelector("form")
+      .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  expect(saved[0].profile).toMatchObject({
+    provider: "scaleway",
+    user: candidate.user,
+    region: "France (fr-par)",
+  });
+});
+
 test("closing unclear deliveries without resending waits for a confirmation that names the count", async () => {
   const actions = [];
   const questions = [];

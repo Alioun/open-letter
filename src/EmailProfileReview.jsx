@@ -1,22 +1,25 @@
 import { useEffect, useRef } from "react";
 import { Button } from "@base-ui/react/button";
+import { API_PROVIDERS } from "../config/email-blockers.js";
 
 const FIELDS = [
   ["provider", "Anbieter"],
   ["from", "Absender"],
   ["host", "SMTP-Server"],
-  ["user", "Adresse für die Anmeldung"],
+  ["user", "Adresse für die Anmeldung oder Projekt-ID"],
   ["port", "SMTP-Port"],
   ["secure", "Verschlüsselung"],
   ["processor", "Betreiber des Versanddienstes"],
   ["region", "Verarbeitungsregion"],
 ];
 function display(profile, key) {
+  if (key === "user" && profile.provider === "scaleway")
+    return String(profile.user || "") || "Nicht gesetzt";
   if (
     ["host", "user", "port", "secure"].includes(key) &&
-    profile.provider === "resend"
+    API_PROVIDERS[profile.provider]
   )
-    return "Bei Resend nicht erforderlich";
+    return "Bei diesem Versanddienst nicht erforderlich";
   if (key === "secure")
     return profile.secure
       ? "TLS ab Verbindungsaufbau"

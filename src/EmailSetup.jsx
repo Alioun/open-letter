@@ -12,6 +12,32 @@ import TechnicalReport from "./TechnicalReport.jsx";
 import { deliveryCounts } from "./DeliveryBanner.jsx";
 import { failedMailSummary } from "./delivery-advice.js";
 
+// Mail services reached over their HTTP API. The server fixes the same
+// fields again on save, so these only fill the form.
+const SERVICES = {
+  scaleway: {
+    name: "Scaleway",
+    profile: {
+      host: "api.scaleway.com",
+      port: 443,
+      secure: true,
+      user: "",
+      processor: "Scaleway SAS",
+      region: "France (fr-par)",
+    },
+  },
+  resend: {
+    name: "Resend",
+    profile: {
+      host: "api.resend.com",
+      port: 443,
+      secure: true,
+      processor: "Resend",
+      region: "",
+    },
+  },
+};
+
 const initial = {
   provider: "mailbox.org",
   from: "",
@@ -213,6 +239,7 @@ export default function EmailSetup({ api, onDirty, askConfirmation }) {
   const actionsBlocked = busy || Boolean(conflict);
   const [loadError, setLoadError] = useState("");
   const saved = state?.candidate || state?.active;
+  const service = SERVICES[profile.provider];
   const blockers = emailProfileBlockers(saved);
   const profileDirty =
     Boolean(profile.secret) ||
@@ -244,17 +271,8 @@ export default function EmailSetup({ api, onDirty, askConfirmation }) {
         ...initial,
         provider,
         from: profile.from,
-        ...(provider === "resend"
-          ? {
-              host: "api.resend.com",
-              port: 443,
-              secure: true,
-              processor: "Resend",
-              region: "",
-            }
-          : provider === "smtp"
-            ? { host: "", processor: "", region: "" }
-            : {}),
+        ...(SERVICES[provider]?.profile ||
+          (provider === "smtp" ? { host: "", processor: "", region: "" } : {})),
       },
     );
   }
@@ -552,16 +570,27 @@ export default function EmailSetup({ api, onDirty, askConfirmation }) {
           <SetupChoice
             label="Versand einrichten"
             disabled={actionsBlocked}
-            value={profile.provider === "resend" ? "service" : "mailbox"}
+            value={service ? "service" : "mailbox"}
             onChange={(v) =>
-              selectProvider(v === "service" ? "resend" : "mailbox.org")
+              selectProvider(v === "service" ? "scaleway" : "mailbox.org")
             }
             options={[
               ["mailbox", "Vorhandenes Postfach"],
               ["service", "E-Mail-Versanddienst"],
             ]}
           />
-          {profile.provider !== "resend" && (
+          {service ? (
+            <SetupChoice
+              label="Versanddienst"
+              disabled={actionsBlocked}
+              value={profile.provider}
+              onChange={selectProvider}
+              options={Object.entries(SERVICES).map(([key, { name }]) => [
+                key,
+                name,
+              ])}
+            />
+          ) : (
             <SetupChoice
               label="Postfachanbieter"
               disabled={actionsBlocked}
@@ -591,7 +620,7 @@ export default function EmailSetup({ api, onDirty, askConfirmation }) {
                   }
                 />
               </label>
-              {profile.provider !== "resend" && (
+              {!service && (
                 <>
                   {["host", "user", "processor", "region"].map((key) => (
                     <label className="field" key={key}>
@@ -665,6 +694,32 @@ export default function EmailSetup({ api, onDirty, askConfirmation }) {
                   )}
                 </>
               )}
+              {profile.provider === "scaleway" && (
+                <>
+                  <label className="field">
+                    Projekt-ID
+                    <Input
+                      required
+                      value={profile.user}
+                      onChange={(e) =>
+                        setProfile({ ...profile, user: e.target.value })
+                      }
+                      aria-describedby="email-project-help"
+                    />
+                    <small id="email-project-help">
+                      Die Projekt-ID steht in der Scaleway-Konsole unter
+                      „Projekteinstellungen“. Bestätige dort im selben Projekt
+                      unter „Transactional Email“ die Domain der
+                      Absenderadresse.
+                    </small>
+                  </label>
+                  <p>
+                    Scaleway SAS verarbeitet die E-Mails in Frankreich (Region
+                    fr-par). Das erscheint so in der öffentlichen
+                    Datenschutzerklärung.
+                  </p>
+                </>
+              )}
               {profile.provider === "resend" && (
                 <label className="field">
                   Verarbeitungsregion laut Resend-Konto
@@ -684,17 +739,17 @@ export default function EmailSetup({ api, onDirty, askConfirmation }) {
                 </label>
               )}
               <label className="field">
-                {profile.provider === "resend"
-                  ? "Resend-API-Schlüssel"
-                  : "App-Passwort"}
+                {service ? `${service.name}-API-Schlüssel` : "App-Passwort"}
                 <Input
                   type="password"
                   autoComplete="new-password"
                   value={profile.secret}
                   placeholder={
-                    profile.provider === "resend"
-                      ? "API-Schlüssel"
-                      : "App-Passwort"
+                    profile.provider === "scaleway"
+                      ? "Secret Key des API-Schlüssels"
+                      : service
+                        ? "API-Schlüssel"
+                        : "App-Passwort"
                   }
                   aria-describedby="email-secret-help"
                   onChange={(e) =>

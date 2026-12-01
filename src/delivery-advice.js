@@ -2,6 +2,8 @@
 // words: what happened, who is affected, and what to do next. No markup, so
 // the wording can be tested.
 
+import { API_PROVIDERS } from "../config/email-blockers.js";
+
 const when = (iso) =>
   new Date(iso).toLocaleString("de-DE", {
     timeZone: "Europe/Berlin",
@@ -82,7 +84,8 @@ const CONNECTION_CODES = ["ESOCKET", "ETIMEDOUT", "ECONNECTION"];
 // Where the server tries to deliver: "smtp.example.org, Port 465" or Resend.
 function destination(profile) {
   if (!profile) return "den E-Mail-Server";
-  if (profile.provider === "resend") return "Resend (api.resend.com)";
+  const api = API_PROVIDERS[profile.provider];
+  if (api) return api.destination;
   return profile.host
     ? `${profile.host}, Port ${profile.port || "?"}`
     : "den E-Mail-Server";
@@ -94,7 +97,7 @@ function destination(profile) {
 export function temporaryFailureAdvice(failure, profile) {
   if (failure?.category !== "temporary-delivery") return null;
   const since = failure.at ? `Seit ${when(failure.at)} ` : "";
-  const resend = profile?.provider === "resend";
+  const api = API_PROVIDERS[profile?.provider];
   const test =
     "Sende unter „Profil ändern“ mit „Verbindung prüfen und Test senden“ eine Testnachricht. Kommt sie an, ist die Störung vorbei: Sende dann unten die nicht angekommenen E-Mails noch einmal.";
   const waiting =
@@ -106,8 +109,8 @@ export function temporaryFailureAdvice(failure, profile) {
       meanwhile: waiting,
       steps: [
         test,
-        resend
-          ? "Schlägt auch der Test fehl: Prüfe auf status.resend.com, ob Resend gestört ist. Ist dort alles in Ordnung, muss die Technik prüfen, ob der Server ins Internet kommt."
+        api
+          ? `Schlägt auch der Test fehl: Prüfe auf ${api.status}, ob der Dienst gestört ist. Ist dort alles in Ordnung, muss die Technik prüfen, ob der Server ins Internet kommt.`
           : `Schlägt auch der Test fehl: Frag beim Hoster des Servers nach, ob ausgehende Verbindungen zu ${profile?.host || "dem E-Mail-Server"} auf Port ${profile?.port || "465 oder 587"} erlaubt sind. Viele Hoster sperren die Mail-Ports 25, 465 und 587, bis man sie freischalten lässt. Prüfe außerdem Servername und Port unter „Profil ändern“.`,
       ],
     };
