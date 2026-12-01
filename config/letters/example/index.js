@@ -161,10 +161,13 @@ export default {
   email: {
     from: "Open Letter <noreply@example.org>",
     signoff: "Kind regards<br>The Open Letter team",
-    // Transport: "resend" (Resend HTTP API) or "smtp" (any SMTP server).
-    // Overridable per-deployment via EMAIL_PROVIDER. Secrets (Resend API key,
-    // SMTP password) always come from env; never put them here.
-    provider: "resend",
+    // Transport: "scaleway" (Scaleway Transactional Email API), "resend"
+    // (Resend HTTP API) or "smtp" (any SMTP server). Overridable
+    // per-deployment via EMAIL_PROVIDER. Left unset, the credentials in env
+    // choose: RESEND_API_KEY means resend, SMTP_HOST means smtp, anything
+    // else means scaleway. Secrets (API keys, SMTP password) always come from
+    // env; never put them here.
+    // provider: "scaleway",
     // How long the provider keeps sent mail (content, metadata, delivery
     // events, logs). Quoted in the privacy policy. Resend: 30 days on all
     // non-Enterprise plans (resend.com/docs/knowledge-base/account-quotas-and-limits).

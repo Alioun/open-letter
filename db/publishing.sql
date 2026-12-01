@@ -27,7 +27,8 @@ CREATE TABLE IF NOT EXISTS email_attempts (
   subject_hmac TEXT,
   created_at TEXT,
   updated_at TEXT NOT NULL,
-  diagnostic TEXT
+  diagnostic TEXT,
+  provider_message_id TEXT
 );
 CREATE TABLE IF NOT EXISTS email_quota (
   account TEXT PRIMARY KEY,

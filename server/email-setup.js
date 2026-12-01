@@ -34,10 +34,103 @@ const accountKey = (p) =>
     .update(JSON.stringify([p.provider, p.host, p.user || p.from]))
     .digest("hex");
 
+// A sender is "Name <a@b>" or a bare "a@b". `cleanProfile` accepts nothing
+// else, and a deployment profile with another sender is not ready, so
+// `mailbox` always finds the address.
+const ADDRESS = "[^\\s<>@]+@[^\\s<>@]+\\.[^\\s<>@]+";
+const SENDER = new RegExp(
+  `^(?:([^\\r\\n<>]*?)\\s*<(${ADDRESS})>|(${ADDRESS}))$`,
+);
+
+// The sender as the address object HTTP APIs take, the name without its
+// outer quotes and escapes.
+function mailbox(value) {
+  const [, rawName = "", named, bare] = SENDER.exec(value.trim());
+  const name = rawName.replace(/^"(.*)"$/, "$1").replace(/\\(.)/g, "$1");
+  return { email: named || bare, ...(name && { name }) };
+}
+
+// The mail services the server reaches over HTTP instead of SMTP. A profile
+// of such a provider gets the fixed fields, its credentials come from the
+// named environment variables, and `user` holds the account the API needs.
+// `idempotent` says the API drops a repeated request with the same key, so an
+// unclear send can be repeated without mailing twice.
+const API = {
+  resend: {
+    base: "https://api.resend.com/",
+    fixed: {
+      host: "api.resend.com",
+      port: 443,
+      secure: true,
+      processor: "Resend",
+    },
+    env: { secret: "RESEND_API_KEY" },
+    idempotent: true,
+    headers: (p, key) => ({
+      Authorization: `Bearer ${p.secret}`,
+      ...(key && { "Idempotency-Key": key }),
+    }),
+    mail: (p, payload) => ({
+      from: p.from,
+      to: payload.to,
+      subject: payload.subject,
+      html: payload.html,
+      ...(payload.text && { text: payload.text }),
+      ...(payload.headers && { headers: payload.headers }),
+      ...(payload.attachments && { attachments: payload.attachments }),
+    }),
+    messageId: (result) => result?.id,
+  },
+  // Scaleway Transactional Email, which runs in fr-par only.
+  scaleway: {
+    base: "https://api.scaleway.com/transactional-email/v1alpha1/regions/fr-par/",
+    fixed: {
+      host: "api.scaleway.com",
+      port: 443,
+      secure: true,
+      processor: "Scaleway SAS",
+      region: "France (fr-par)",
+    },
+    env: { secret: "SCW_SECRET_KEY", user: "SCW_DEFAULT_PROJECT_ID" },
+    idempotent: false,
+    headers: (p) => ({ "X-Auth-Token": p.secret }),
+    mail: (p, payload) => ({
+      project_id: p.user,
+      from: mailbox(p.from),
+      to: [payload.to].flat().map((email) => ({ email })),
+      subject: payload.subject,
+      html: payload.html,
+      ...(payload.text && { text: payload.text }),
+      ...(payload.headers && {
+        additional_headers: Object.entries(payload.headers).map(
+          ([key, value]) => ({ key, value: String(value) }),
+        ),
+      }),
+      ...(payload.attachments && {
+        attachments: payload.attachments.map((a) => ({
+          name: a.filename,
+          type: a.content_type,
+          content: a.content,
+        })),
+      }),
+    }),
+    messageId: (result) => result?.emails?.[0]?.id,
+  },
+};
+const SMTP_ENV = { secret: "SMTP_PASS", user: "SMTP_USER" };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// With no provider set, the credentials present choose one, and Scaleway
+// is the fallback.
 export function deploymentProfile(config, env = process.env) {
-  const provider =
-    nonempty(env.EMAIL_PROVIDER) || config.email.provider || "resend";
   const smtp = config.email.smtp || {};
+  const host = nonempty(env.SMTP_HOST) || smtp.host || "";
+  const provider =
+    nonempty(env.EMAIL_PROVIDER) ||
+    config.email.provider ||
+    (nonempty(env.RESEND_API_KEY) ? "resend" : host ? "smtp" : "scaleway");
+  const api = API[provider];
+  const names = api?.env || SMTP_ENV;
   return {
     provider,
     from:
@@ -45,19 +138,28 @@ export function deploymentProfile(config, env = process.env) {
       nonempty(env.RESEND_FROM) ||
       config.email.from ||
       "",
-    host: nonempty(env.SMTP_HOST) || smtp.host || "",
+    host,
     port: Number(nonempty(env.SMTP_PORT) || smtp.port || 587),
     secure: nonempty(env.SMTP_SECURE)
       ? ["true", "1"].includes(env.SMTP_SECURE)
       : Boolean(smtp.secure),
-    user: nonempty(env.SMTP_USER) || "",
-    secret:
-      nonempty(provider === "resend" ? env.RESEND_API_KEY : env.SMTP_PASS) ||
-      "",
-    processor: config.email.processor || provider,
-    region: config.email.region || "",
+    user: nonempty(env[names.user]) || "",
+    secret: nonempty(env[names.secret]) || "",
+    processor: config.email.processor || api?.fixed.processor || provider,
+    region: config.email.region || api?.fixed.region || "",
     revision: 0,
   };
+}
+
+// Whether a profile has every field its provider needs to send, and a sender
+// `mailbox` can read.
+function complete(p) {
+  const api = API[p.provider];
+  return Boolean(
+    p.secret &&
+    SENDER.test(p.from.trim()) &&
+    (api ? !api.env.user || p.user : p.host),
+  );
 }
 
 export function cleanProfile(input, previous) {
@@ -76,11 +178,11 @@ export function cleanProfile(input, previous) {
     region: String(input.region || "").trim(),
     secret: input.secret || "",
   };
-  if (!["smtp", "mailbox.org", "resend"].includes(p.provider))
+  if (!["smtp", "mailbox.org", "resend", "scaleway"].includes(p.provider))
     throw new ValidationError(
-      "Wähle SMTP, mailbox.org oder Resend als Anbieter.",
+      "Wähle SMTP, mailbox.org, Resend oder Scaleway als Anbieter.",
     );
-  if (!/^[^\r\n<>]*<?[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+>?$/.test(p.from))
+  if (!SENDER.test(p.from))
     throw new ValidationError("Gib eine gültige Absenderadresse ein.");
   if (p.provider === "mailbox.org") {
     p.host = "smtp.mailbox.org";
@@ -90,18 +192,18 @@ export function cleanProfile(input, previous) {
     p.processor = "mailbox.org / Heinlein Support GmbH";
     p.region = "Germany";
   }
-  if (p.provider === "resend") {
-    p.host = "api.resend.com";
-    p.port = 443;
-    p.secure = true;
-    p.processor = "Resend";
-    if (!p.region)
-      throw new ValidationError(
-        "Gib die beim Anbieter eingestellte Verarbeitungsregion ein.",
-      );
-  }
+  const api = API[p.provider];
+  if (api) Object.assign(p, api.fixed);
+  if (api && !p.region)
+    throw new ValidationError(
+      "Gib die beim Anbieter eingestellte Verarbeitungsregion ein.",
+    );
+  if (p.provider === "scaleway" && !UUID.test(p.user))
+    throw new ValidationError(
+      "Gib die Projekt-ID aus der Scaleway-Konsole ein.",
+    );
   if (
-    p.provider !== "resend" &&
+    !api &&
     (!/^[a-z0-9.-]+$/.test(p.host) ||
       !Number.isInteger(p.port) ||
       p.port < 1 ||
@@ -175,6 +277,18 @@ async function failedMailDetail(connection, retryableS) {
   };
 }
 
+// Scaleway names the cause of a refused request in the body's `type`, and its
+// docs leave the HTTP status of each open. The type decides where it is known.
+const ERROR_TYPES = {
+  quotas_exceeded: "quota",
+  denied_authentication: "authentication",
+  // The key is valid but lacks the Transactional Email permission set.
+  permissions_denied: "authentication",
+  // The sending domain is locked for its reputation or blocked.
+  locked: "sender-authorization",
+  transient_state: "temporary-delivery",
+};
+
 export function diagnostic(error) {
   const protocol = Number(error.responseCode || error.status || 0);
   const code = String(error.code || "");
@@ -184,8 +298,9 @@ export function diagnostic(error) {
   // The server's code decides this, whatever the text of its answer mentions.
   const smtp = Number(error.responseCode || 0);
   const loginFailedForNow = code === "EAUTH" && smtp >= 400 && smtp < 500;
-  const category =
-    protocol === 429 || protocol === 452 || protocol === 421
+  const category = Object.hasOwn(ERROR_TYPES, error.type)
+    ? ERROR_TYPES[error.type]
+    : protocol === 429 || protocol === 452 || protocol === 421
       ? "quota"
       : loginFailedForNow
         ? "temporary-delivery"
@@ -232,14 +347,14 @@ function fixableLater(error) {
 }
 
 async function apiRequest(p, path, data, key) {
-  const r = await fetch(`https://api.resend.com/${path}`, {
+  const api = API[p.provider];
+  const r = await fetch(`${api.base}${path}`, {
     method: data ? "POST" : "GET",
     redirect: "error",
     signal: AbortSignal.timeout(30000),
     headers: {
-      Authorization: `Bearer ${p.secret}`,
+      ...api.headers(p, key),
       "Content-Type": "application/json",
-      ...(key && { "Idempotency-Key": key }),
     },
     ...(data && { body: JSON.stringify(data) }),
   });
@@ -247,6 +362,7 @@ async function apiRequest(p, path, data, key) {
   if (!r.ok) {
     const e = new Error("Provider request failed");
     e.status = r.status;
+    if (typeof result?.type === "string") e.type = result.type;
     e.retryAfterS = Math.min(
       86400,
       Math.max(60, Number(r.headers.get("retry-after")) || 60),
@@ -297,13 +413,13 @@ export async function createEmailManager(
         source: "deployment",
         active: deployment,
         candidate: null,
-        ready: Boolean(
-          deployment.secret &&
-          (deployment.provider === "resend" || deployment.host),
-        ),
+        ready: complete(deployment),
         retired: [],
       };
-  if (state.source === "deployment") state.active = deployment;
+  if (state.source === "deployment") {
+    state.active = deployment;
+    if (!complete(deployment)) state.ready = false;
+  }
   const restored = await connection
     .query("SELECT value FROM app_settings WHERE key='email:restored'")
     .get();
@@ -392,25 +508,18 @@ export async function createEmailManager(
     lastSuccess: state.lastSuccess || null,
     activatedAt: state.activatedAt || null,
   });
+  // An API key may be allowed to send and nothing else, so the test mail
+  // checks an API profile instead of a request of its own.
   async function verify(p) {
-    if (p.provider !== "resend") await transport(p).verify();
+    if (!API[p.provider]) await transport(p).verify();
   }
+  // What the provider took, with the id it gave the mail when it gave one.
   async function deliver(p, payload, scope) {
-    if (p.provider === "resend")
-      return request(
-        p,
-        "emails",
-        {
-          from: p.from,
-          to: payload.to,
-          subject: payload.subject,
-          html: payload.html,
-          ...(payload.text && { text: payload.text }),
-          ...(payload.headers && { headers: payload.headers }),
-          ...(payload.attachments && { attachments: payload.attachments }),
-        },
-        scope,
-      );
+    const api = API[p.provider];
+    if (api) {
+      const result = await request(p, "emails", api.mail(p, payload), scope);
+      return { ...result, providerMessageId: api.messageId(result) || null };
+    }
     return transport(p).sendMail({
       ...payload,
       from: p.from,
@@ -620,7 +729,7 @@ export async function createEmailManager(
                   !retryUnclear &&
                   (attempt?.status === "attempting" ||
                     (attempt?.status === "unresolved" &&
-                      attempt.provider !== "resend"))
+                      !API[attempt.provider]?.idempotent))
                 )
                   throw new DeliveryDeferred(
                     "provider-reconciliation-required",
@@ -747,9 +856,9 @@ export async function createEmailManager(
           acceptedAt = new Date().toISOString();
           await connection
             .query(
-              "UPDATE email_attempts /* public-neutral */ SET status='delivered',updated_at=? WHERE scope=?",
+              "UPDATE email_attempts /* public-neutral */ SET status='delivered',updated_at=?,provider_message_id=? WHERE scope=?",
             )
-            .run(acceptedAt, scope);
+            .run(acceptedAt, result?.providerMessageId || null, scope);
           // A mail went out, so whatever stopped the last one is over.
           await persist({ ...state, lastSuccess: acceptedAt, failure: null });
         });

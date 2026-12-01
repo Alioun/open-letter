@@ -73,7 +73,7 @@ test("credentials cannot be redirected to a different server/account; TLS is man
   expect(cleanProfile({ ...p, secret: "" }, p).secret).toBe(p.secret);
   expect(
     deploymentProfile(cfg, { EMAIL_PROVIDER: "", SMTP_HOST: "" }).provider,
-  ).toBe(cfg.email.provider);
+  ).toBe(cfg.email.provider || "scaleway");
   const mailbox = cleanProfile({
     ...profile,
     provider: "mailbox.org",

@@ -71,12 +71,19 @@ export async function ensureEmailAttemptSubjects(db, hmac = emailHmac) {
           (c) => c.name,
         ),
       );
-      for (const column of ["subject_hmac", "created_at"]) {
+      for (const column of [
+        "subject_hmac",
+        "created_at",
+        "provider_message_id",
+      ]) {
         if (!columns.has(column))
           await db.run(`ALTER TABLE email_attempts ADD COLUMN ${column} TEXT`);
       }
       await db.run(
         "CREATE INDEX IF NOT EXISTS idx_email_attempts_subject ON email_attempts (subject_hmac, created_at)",
+      );
+      await db.run(
+        "CREATE INDEX IF NOT EXISTS idx_email_attempts_provider_message ON email_attempts (provider_message_id) WHERE provider_message_id IS NOT NULL",
       );
       const remaining = new Map(
         (
