@@ -1868,6 +1868,8 @@ const SignForm = memo(function SignForm({
   const [visibility, setVisibility] = useState("private");
   const [newsletter, setNewsletter] = useState(false);
   const [inviteShowName, setInviteShowName] = useState(false);
+  // The hidden field: a person never sees it, a form-filling bot fills it in.
+  const [remarks, setRemarks] = useState("");
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const nameRef = useRef(null);
@@ -1912,6 +1914,7 @@ const SignForm = memo(function SignForm({
         showSignerDetails: visibility === "details",
       }),
       ...(INVITES && { inviteShowName }),
+      remarks,
     });
     setSubmitting(false);
     if (!ok) return;
@@ -1923,6 +1926,7 @@ const SignForm = memo(function SignForm({
     setVisibility("private");
     setNewsletter(false);
     setInviteShowName(false);
+    setRemarks("");
     setErrors({});
   }
 
@@ -1994,6 +1998,19 @@ const SignForm = memo(function SignForm({
             {errors.email}
           </div>
         )}
+      </div>
+
+      <div className="sr-only" aria-hidden="true">
+        <label htmlFor="sign-remarks">Bemerkung</label>
+        <input
+          id="sign-remarks"
+          name="remarks"
+          type="text"
+          value={remarks}
+          onChange={(e) => setRemarks(e.target.value)}
+          tabIndex={-1}
+          autoComplete="off"
+        />
       </div>
 
       {cfg.features.kreisverbandField && (
