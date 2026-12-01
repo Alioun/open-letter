@@ -10,7 +10,7 @@ The admin interface publishes website content, layouts, branding, metadata, and 
 
 - Collects email-verified signatures and shows a searchable public list and progress toward signature goals.
 - Sends newsletters to a group or a selection of recipients, immediately or on a schedule.
-- Sends email through Resend or SMTP and keeps queued work across restarts.
+- Sends email through Scaleway Transactional Email, Resend or SMTP and keeps queued work across restarts.
 - Creates encrypted hourly backups and enforces the retention periods in the letter configuration.
 - Supports multiple languages, with localized pages and email templates.
 - Optionally adds a German-state map, regional affiliation and occupation fields, invitation links, and registration for an online or in-person meeting.
@@ -71,7 +71,7 @@ docker compose up --build -d
 | `ADMIN_PATH`, `ADMIN_PASSWORD`, `ADMIN_JWT_SECRET` | Admin route, password of at least 16 characters, and signing secret of at least 32 characters.                                          |
 | `API_TOKEN_SECRET`                                 | Public API signing secret. Use a different value from `ADMIN_JWT_SECRET`.                                                               |
 | `LETTER_CONFIG`                                    | Letter directory to load. Defaults to `example`.                                                                                        |
-| `RESEND_API_KEY` or `SMTP_*`                       | Credentials for the chosen email provider.                                                                                              |
+| `SCW_*`, `RESEND_API_KEY` or `SMTP_*`              | Credentials for the chosen email provider. Without `EMAIL_PROVIDER`, these choose it, and Scaleway is the fallback.                     |
 
 The database lives on a persistent volume. There is no separate database service. Compose sets `NODE_ENV=production`. Open `/<ADMIN_PATH>` to administer the letter and `/api/health` to check database and durable-job readiness.
 

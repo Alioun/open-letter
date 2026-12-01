@@ -18,6 +18,10 @@ Text input is trimmed, stripped of HTML, and length-limited. Database queries us
 
 Confirmation and deletion links use UUID tokens. They expire after `privacy.confirmationLinkHours`, which defaults to 24 hours, and are cleared after use. Other link lifetimes follow the [retention configuration](operations.md#data-retention).
 
+## Email providers
+
+The server sends mail through generic SMTP, mailbox.org, Resend or Scaleway Transactional Email. SMTP always uses certificate-validated TLS. Resend and Scaleway are reached over HTTPS, at `api.resend.com` and `api.scaleway.com` in the `fr-par` region. Their hosts are fixed in code, so a saved profile cannot send the API key to another server. Scaleway authenticates with the `X-Auth-Token` header and a project ID. Its processor is Scaleway SAS, and it processes the mail in France. Saved keys never appear in settings, previews or diagnostics. Diagnostics keep a category and the status code, never the error text or a recipient.
+
 ## Database encryption
 
 `@journeyapps/sqlcipher` provides SQLite with SQLCipher through N-API. Each connection applies `PRAGMA key` before any other statement and checks `PRAGMA cipher_version`. The app refuses to proceed if encryption is unavailable. The database, its write-ahead log, and backup snapshots are encrypted. Database access uses the driver's asynchronous API.
@@ -35,5 +39,7 @@ A queued invitation stores its private statistics token in the encrypted job pay
 Authorized erasure deletes the person's records and writes the restore tombstone in one transaction. Live erasure and restore share the same deletion rules. New send attempts carry a keyed address hash so erasure can remove them without preserving the address. Acceptance updates require the original recipient identity, so a provider response after erasure cannot recreate a delivery record.
 
 An upgrade matches older send attempts to surviving campaign, registration, and queue records. Unmatched legacy attempts keep their existing retry protection until the delivery-log retention sweep removes them. They have no recoverable subject identity, so an erasure cannot reliably associate them with an address. Their original age limits retention even if a retry updates them.
+
+A send attempt keeps the ID the provider gave the accepted message, such as Resend's `id` or Scaleway's `emails[0].id`. It holds no address and is deleted with the attempt.
 
 Workers check current consent immediately before calling the provider. A message already submitted to an external provider cannot be recalled by a later opt-out or erasure. Backups retain encrypted historical data until they expire. Restoration can preserve later erasures only when their tombstones remain readable.

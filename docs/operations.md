@@ -12,6 +12,7 @@ Set these values in the deployment environment or `.env`:
 | `BACKUP_ENCRYPTION_KEY`                                                | A separate backup key, required in production.                                                                                                                       |
 | `ADMIN_PATH`, `ADMIN_PASSWORD`, `ADMIN_JWT_SECRET`, `API_TOKEN_SECRET` | Admin route and authentication secrets. Use a password of at least 16 characters, a JWT secret of at least 32 characters, and distinct admin/public signing secrets. |
 | `BASE_URL`                                                             | Public URL, such as `https://letter.example.org`.                                                                                                                    |
+| `SCW_SECRET_KEY` and `SCW_DEFAULT_PROJECT_ID`                          | Scaleway Transactional Email key and project. Scaleway is the provider when neither `EMAIL_PROVIDER`, `RESEND_API_KEY` nor `SMTP_HOST` is set.                       |
 | `RESEND_API_KEY`                                                       | Sending key when using Resend. `RESEND_FROM` or `EMAIL_FROM` can override the verified sender.                                                                       |
 | `EMAIL_PROVIDER=smtp` and `SMTP_*`                                     | SMTP provider and connection settings when using SMTP.                                                                                                               |
 
