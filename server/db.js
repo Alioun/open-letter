@@ -968,8 +968,9 @@ export async function insertSigner({
 }
 
 // What the sign-up guard needs to know about an address before it decides
-// (server/signup-guard.js). `pending` is an unconfirmed sign-up that has not
-// run out; `held` its hold, if a limit held its mail.
+// (server/signup-guard.js). `unconfirmed` is any sign-up not yet confirmed,
+// run out or not; `pending` one that has not run out; `held` a pending one's
+// hold, if a limit held its mail; `wasHeld` whether a limit ever held it.
 export async function getSignupState(email) {
   const row = await db
     .query(
@@ -981,7 +982,9 @@ export async function getSignupState(email) {
   return {
     blocked: await isSigningBlocked(email),
     verified: Boolean(row?.verified),
+    unconfirmed: Boolean(row && !row.verified),
     pending: Boolean(row?.pending),
+    wasHeld: Boolean(row?.held_reason),
     held:
       row?.pending && row.held_reason
         ? { reason: row.held_reason, group: row.held_group }

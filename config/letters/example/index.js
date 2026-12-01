@@ -156,6 +156,20 @@ export default {
     erasureLogDays: 7,
     deliveryLogDays: 30,
     adminLogDays: 30,
+    signupLogDays: 7,
+    heldSignupHours: 72,
+  },
+
+  // Limits against sign-ups that mail people who never signed (defaults:
+  // config/abuse.js). The admin can override each one. `freemail` replaces
+  // the list of big freemail providers in config/freemail.js when set.
+  abuse: {
+    ipPerHour: 10,
+    domainPerHour: 5,
+    freemailDomainPerHour: 40,
+    freemailPerHour: 100,
+    mailsPerAddressPerDay: 1,
+    notMePerHour: 3,
   },
 
   email: {

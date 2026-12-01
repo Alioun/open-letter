@@ -158,7 +158,17 @@ test("signing again while mail is down leaves the link that went out as it is, a
   }, "the confirmation window");
   const { token } = await pending(email);
 
-  // The second sign-up asks for the mail again, and no mail can go out.
+  // The second sign-up asks for the mail again, after the day in which an
+  // address gets one mail, and no mail can go out.
+  await server.sql((db) =>
+    db
+      .query(
+        `UPDATE signers SET last_signup_mail_at =
+           strftime('%Y-%m-%dT%H:%M:%fZ', last_signup_mail_at, '-25 hours')
+         WHERE email = ?`,
+      )
+      .run(email),
+  );
   writeFileSync(join(mail, "down"), "");
   expect((await sign("Agnes Again", email)).status).toBe(200);
   await until(() => refusalsTo(email) > 0, "a refused mail");

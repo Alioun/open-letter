@@ -36,7 +36,7 @@ import { createMeetingService } from "./meeting-service.js";
 import { timingSafeEqual, createHash } from "node:crypto";
 import { Buffer } from "node:buffer";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { domainToASCII, domainToUnicode, fileURLToPath } from "node:url";
 import { SignJWT, jwtVerify } from "jose";
 import cfg, {
   LETTER_NAME,
@@ -73,7 +73,6 @@ import {
   getOccupations,
   getSignerFunctions,
   getKreisverbandStats,
-  insertSigner,
   insertZoomRegistration,
   getSignerForZoomInvite,
   getZoomRegistrationCount,
@@ -107,7 +106,6 @@ import {
   getInviteStats,
   isInviteCode,
   refreshVerificationToken,
-  getSignerIdByEmail,
   createDeletionRequest,
   deleteByDeletionToken,
   getDeletionRequestLang,
@@ -252,6 +250,9 @@ import {
 } from "./pages.js";
 import { checkRateLimit, releaseRateLimit } from "./ratelimit.js";
 import { clientIp } from "./client-ip.js";
+import { guardResend, guardSignup } from "./signup-guard.js";
+import { getAbuseSettings, saveAbuseSettings } from "./abuse-settings.js";
+import { purgeSignupLog } from "../db/signup-log.js";
 import { createAdminSessions } from "./admin-sessions.js";
 import { stopCache } from "./cache.js";
 import { runBackup, backupStatus } from "./backup.js";
@@ -619,8 +620,30 @@ function sanitizeEmail(str) {
     .slice(0, 254);
 }
 
+// Any address the server may hold already: lookups, deletion and test mails.
 function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+// A new sign-up's address: a bare mailbox in the one spelling its mail goes
+// to. Comments, quotes, brackets, lists, control and invisible characters,
+// fullwidth letters, punycode and a trailing dot would each let one mailbox
+// pass the sign-up limits as many addresses.
+const MAILBOX_PART = '[^\\s\\p{C}@()<>[\\]\\\\,;:"]+';
+const MAILBOX = new RegExp(
+  `^${MAILBOX_PART}@${MAILBOX_PART}\\.${MAILBOX_PART}$`,
+  "u",
+);
+function isNewMailbox(email) {
+  if (!MAILBOX.test(email)) return false;
+  const at = email.lastIndexOf("@");
+  const local = email.slice(0, at);
+  const domain = email.slice(at + 1);
+  return (
+    local === local.normalize("NFKC") &&
+    !domain.endsWith(".") &&
+    domainToUnicode(domainToASCII(domain)) === domain
+  );
 }
 
 function json(data, status = 200, headers = {}) {
@@ -936,6 +959,32 @@ function denyRate(req, bucket, max, windowMs) {
   }
   return null;
 }
+
+// The answer to each verdict of the sign-up guard (server/signup-guard.js).
+// A sign-up whose mail went out, was held or was skipped, and one that was
+// dropped, all get the same answer, so nobody can tell from it which it was.
+function signedAnswer() {
+  return json({
+    ok: true,
+    ...(emailManager.status.ready ? {} : { emailDelayed: true }),
+  });
+}
+const SIGN_ANSWERS = {
+  send: signedAnswer,
+  hold: signedAnswer,
+  "skip-mail": signedAnswer,
+  drop: signedAnswer,
+  refuse: (req, { error, retryAfter }) =>
+    json(
+      {
+        error: fillText(reqUi(req).errors[error], {
+          minutes: Math.ceil(retryAfter / 60),
+        }),
+      },
+      429,
+      { "Retry-After": String(retryAfter) },
+    ),
+};
 
 // Token-only guard for public endpoints that already run their own rate limit.
 async function denyToken(req) {
@@ -2375,54 +2424,36 @@ const server = Bun.serve(
             if (name.length < 2) {
               return json({ error: reqUi(req).errors.nameTooShort }, 400);
             }
-            if (!isValidEmail(email)) {
+            if (!isNewMailbox(email)) {
               return json({ error: reqUi(req).errors.invalidEmail }, 400);
             }
 
-            const token = crypto.randomUUID();
-            const expiresAt = mailWaitExpiry();
-
-            const delivery = emailManager.status.ready
-              ? {}
-              : { emailDelayed: true };
             return await durableWork.run(async () => {
-              const { ok, alreadyVerified, blocked } = await insertSigner({
-                name,
-                email,
-                kv,
-                occupation,
-                signerFunction,
-                newsletter,
-                showPublicly,
-                showSignerDetails,
-                token,
-                expiresAt,
-                inviteRef,
-                inviteShowName,
-                // The page's language, for this person's mails and link pages.
-                lang: storedLang(cfg, reqLang(req)),
-              });
-
-              // Same answer as any sign-up, so a blocked address can't tell.
-              if (blocked) return json({ ok: true, ...delivery });
-
-              const signerId = await getSignerIdByEmail(email);
-              if (!ok && alreadyVerified) {
-                if (signerId) {
-                  await queueEmail("already-signed", {
-                    signerId,
-                    baseUrl: getBaseUrl(req),
-                  });
-                }
-                return json({ ok: true, ...delivery });
-              }
-
-              await queueEmail("verification", {
-                signerId,
-                baseUrl: getBaseUrl(req),
-              });
-
-              return json({ ok: true, ...delivery });
+              const verdict = await guardSignup(
+                {
+                  fields: {
+                    name,
+                    kv,
+                    occupation,
+                    signerFunction,
+                    newsletter,
+                    showPublicly,
+                    showSignerDetails,
+                    inviteRef,
+                    inviteShowName,
+                    // The page's language, for this person's mails and link
+                    // pages.
+                    lang: storedLang(cfg, reqLang(req)),
+                  },
+                  email,
+                  honeypot: Boolean(String(body.remarks ?? "").trim()),
+                  ip,
+                  userAgent: req.headers.get("user-agent"),
+                  baseUrl: getBaseUrl(req),
+                },
+                { queueEmail },
+              );
+              return SIGN_ANSWERS[verdict.kind](req, verdict);
             });
           } catch (err) {
             console.error("POST /api/sign error:", err);
@@ -2587,26 +2618,17 @@ const server = Bun.serve(
             const email = sanitizeEmail(body.email);
             if (!isValidEmail(email)) return json({ ok: true });
 
-            const token = crypto.randomUUID();
-            const expiresAt = mailWaitExpiry();
             return await durableWork.run(async () => {
-              const name = await refreshVerificationToken(
-                email,
-                token,
-                expiresAt,
-              );
-
-              if (name) {
-                await queueEmail("verification", {
-                  signerId: await getSignerIdByEmail(email),
+              await guardResend(
+                {
+                  email,
+                  ip,
+                  userAgent: req.headers.get("user-agent"),
                   baseUrl: getBaseUrl(req),
-                });
-              }
-
-              return json({
-                ok: true,
-                ...(emailManager.status.ready ? {} : { emailDelayed: true }),
-              });
+                },
+                { queueEmail },
+              );
+              return signedAnswer();
             });
           } catch (err) {
             console.error("POST /api/resend-verification error:", err);
@@ -4513,6 +4535,35 @@ const server = Bun.serve(
         },
       },
 
+      // Limits on sign-ups (server/abuse-settings.js). POST takes the
+      // settings to change; null puts one back to the letter's default.
+      "/api/admin/abuse-settings": {
+        async GET(req) {
+          return adminJson(req, async () =>
+            json(await getAbuseSettings(sqlDb)),
+          );
+        },
+        async POST(req) {
+          return adminJson(req, async () => {
+            if (bodyTooLarge(req))
+              return json({ error: "Die Anfrage ist zu groß." }, 413);
+            const body = await parseJsonBody(req);
+            const saved = await sqlDb.transaction(
+              async () => {
+                const result = await saveAbuseSettings(sqlDb, body);
+                if (result.changed)
+                  await recordAdminAction("settings.abuse", {
+                    count: result.changed,
+                  });
+                return result;
+              },
+              { immediate: true },
+            );
+            return json(saved);
+          });
+        },
+      },
+
       "/api/admin/milestones": {
         async GET(req) {
           return adminJson(req, async () =>
@@ -5122,6 +5173,7 @@ async function handleMaintenanceJob({ task }) {
     await purgeOldAdminActions(
       new Date(Date.now() - ADMIN_LOG_DAYS * 24 * 60 * 60 * 1000),
     );
+    await purgeSignupLog(sqlDb, new Date(Date.now() - privacy.signupLogMs));
   } else if (task === "purge-dead-emails") {
     // A backup that fails ends up here too, one job per failed hour.
     await purgeDeadJobs("maintenance", EMAIL_JOB_TTL_S);

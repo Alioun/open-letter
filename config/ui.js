@@ -180,6 +180,10 @@ export const UI_DEFAULTS = {
     deleteTokenExpired:
       "Der Löschlink ist abgelaufen. Bitte fordere über die Datenschutzseite einen neuen an.",
     tooMany: "Zu viele Anfragen. Bitte versuche es später erneut.",
+    // A network reached its sign-ups for the hour. {minutes}: until it may
+    // sign again.
+    networkBusy:
+      "Von diesem Netz kamen in der letzten Stunde schon viele Unterschriften. Wechsle bitte ins Mobilnetz oder versuch es in {minutes} Minuten noch einmal. Deine Angaben bleiben stehen.",
     nameTooShort: "Der Name muss mindestens 2 Zeichen lang sein.",
     invalidEmail: "Bitte gib eine gültige E-Mail-Adresse an.",
   },
@@ -455,6 +459,8 @@ const UI_EN = {
     deleteTokenExpired:
       "The deletion link has expired. Please request a new one from the privacy page.",
     tooMany: "Too many requests. Please try again later.",
+    networkBusy:
+      "Many signatures came from this network in the last hour. Switch to mobile data, or try again in {minutes} minutes. Your entries are kept.",
     nameTooShort: "Your name must be at least 2 characters long.",
     invalidEmail: "Please enter a valid email address.",
   },
