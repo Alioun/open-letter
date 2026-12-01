@@ -1,10 +1,16 @@
-// The sign-up limits in effect: the letter's defaults (config/abuse.js) with
-// the admin's overrides on top. The overrides are stored as one JSON object
-// under the app_settings key "abuse:settings", holding only what the admin
-// changed, so a letter's new default reaches every value the admin left alone.
+// The sign-up limits and the alert recipient in effect: the letter's defaults
+// (config/abuse.js) with the admin's overrides on top. The overrides are
+// stored as one JSON object under the app_settings key "abuse:settings",
+// holding only what the admin changed, so a letter's new default reaches every
+// value the admin left alone.
 import { getDomain } from "tldts";
 import cfg from "../config/letter.config.js";
-import { ABUSE_LIMITS, isLimitValue, resolveAbuse } from "../config/abuse.js";
+import {
+  ABUSE_LIMITS,
+  isAlertAddress,
+  isLimitValue,
+  resolveAbuse,
+} from "../config/abuse.js";
 import { ValidationError } from "../config/validation.js";
 
 const KEY = "abuse:settings";
@@ -45,6 +51,14 @@ function cleanFreemail(list) {
 
 function cleanOverride(key, value) {
   if (key === "freemail") return cleanFreemail(value);
+  if (key === "alertTo") {
+    const address = String(value).trim();
+    if (!isAlertAddress(address))
+      throw new ValidationError(
+        "Trag für die Warnmail eine E-Mail-Adresse ein oder lass das Feld leer.",
+      );
+    return address;
+  }
   if (!ABUSE_LIMITS.includes(key))
     throw new ValidationError(`Unbekannte Einstellung: ${key}`);
   if (!isLimitValue(value))

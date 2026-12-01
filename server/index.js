@@ -264,6 +264,7 @@ import {
 } from "../db/signup-log.js";
 import {
   discardHeldGroup,
+  heldAlertMail,
   listHeldGroups,
   noteReleasedMail,
   releaseHeldGroup,
@@ -1847,6 +1848,10 @@ try {
   // under the same name updates an existing deployment's schedule.
   await registerSchedule("purge-unverified", "maintenance", "@every 300s", {
     task: "purge-unverified",
+  });
+  // The team's hourly mail while sign-ups are held.
+  await registerSchedule("held-alert", "maintenance", "@every 3600s", {
+    task: "held-alert",
   });
   // Failed transactional mails: drop their dead-letter rows after the TTL.
   await registerSchedule("purge-dead-emails", "maintenance", "@every 3600s", {
@@ -4619,7 +4624,10 @@ const server = Bun.serve(
       "/api/admin/abuse-settings": {
         async GET(req) {
           return adminJson(req, async () =>
-            json(await getAbuseSettings(sqlDb)),
+            json({
+              ...(await getAbuseSettings(sqlDb)),
+              alertPreview: await heldAlertPreview(),
+            }),
           );
         },
         async POST(req) {
@@ -5280,6 +5288,41 @@ async function queueEmail(kind, args, options) {
   return durableWork.email(kind, args, options);
 }
 
+const HELD_REVIEW_URL = `${BASE_URL}${adminRoute}#overview`;
+const alertHtml = (mail) =>
+  mail.paragraphs.map((text) => `<p>${escapeHtml(text)}</p>`).join("\n");
+
+// The alert mail as the settings show it: for the queue as it is, or for an
+// example group while nothing is held.
+async function heldAlertPreview() {
+  const queue = await listHeldGroups();
+  const example = !queue.total;
+  const shown = example
+    ? {
+        total: 12,
+        expiringSoon: 0,
+        groups: [{ label: "beispiel.de", count: 12 }],
+      }
+    : queue;
+  return { ...heldAlertMail(shown, HELD_REVIEW_URL), example };
+}
+
+// Once an hour while anything is held, to the alert recipient in the abuse
+// settings. Each hour's mail has its own delivery scope, so a retried job
+// does not send it twice.
+async function sendHeldAlert() {
+  const { settings } = await getAbuseSettings(sqlDb);
+  if (!settings.alertTo || !emailManager.status.ready) return;
+  const queue = await listHeldGroups();
+  if (!queue.total) return;
+  const mail = heldAlertMail(queue, HELD_REVIEW_URL);
+  const hour = new Date().toISOString().slice(0, 13);
+  await emailManager.send(
+    { to: settings.alertTo, subject: mail.subject, html: alertHtml(mail) },
+    { scope: `held-alert:${hour}` },
+  );
+}
+
 async function handleMaintenanceJob({ task }) {
   if (task === "campaign-reconcile") {
     const ids = await getDueCampaignIds();
@@ -5309,6 +5352,8 @@ async function handleMaintenanceJob({ task }) {
       new Date(Date.now() - ADMIN_LOG_DAYS * 24 * 60 * 60 * 1000),
     );
     await purgeSignupLog(sqlDb, new Date(Date.now() - privacy.signupLogMs));
+  } else if (task === "held-alert") {
+    await sendHeldAlert();
   } else if (task === "purge-dead-emails") {
     // A backup that fails ends up here too, one job per failed hour.
     await purgeDeadJobs("maintenance", EMAIL_JOB_TTL_S);

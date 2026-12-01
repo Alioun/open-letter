@@ -17,6 +17,7 @@
 // last claim and after every released mail still waiting, overdue ones too.
 // Each released mail that goes out is logged as `release-sent`.
 import cfg from "../config/letter.config.js";
+import { ABUSE_LIMITS } from "../config/abuse.js";
 import { heldGroupLabel } from "../config/held-groups.js";
 import { resolvePrivacy } from "../config/privacy.js";
 import { MAILED_EVENTS } from "../config/signup-events.js";
@@ -246,7 +247,9 @@ export async function listHeldGroups(now = new Date()) {
     total: signups.length,
     expiringSoon: signups.filter((signup) => signup.endsAt <= soon).length,
     groups,
-    limits: settings,
+    // The limits the reasons name, without the freemail list and the alert
+    // recipient.
+    limits: Object.fromEntries(ABUSE_LIMITS.map((key) => [key, settings[key]])),
   };
 }
 
@@ -410,4 +413,27 @@ export async function noteReleasedMail(signerId, at) {
        WHERE id = ?2`,
     )
     .run(at.toISOString(), signerId);
+}
+
+const count = (n, one, many) =>
+  `${n.toLocaleString("de-DE")} ${n === 1 ? one : many}`;
+
+// The hourly alert mail while anything is held: how many mails wait, in
+// which groups, and how many sign-ups run out within EXPIRY_WARNING_MS.
+// `queue` is what listHeldGroups returns.
+export function heldAlertMail(queue, reviewUrl) {
+  const groups = queue.groups
+    .map((group) => `${group.label} (${group.count.toLocaleString("de-DE")})`)
+    .join(", ");
+  return {
+    subject: `${count(queue.total, "Bestätigungsmail", "Bestätigungsmails")} zurückgehalten`,
+    paragraphs: [
+      `${count(queue.total, "Bestätigungsmail wartet", "Bestätigungsmails warten")} auf deine Entscheidung: ${groups}.`,
+      queue.expiringSoon
+        ? `${count(queue.expiringSoon, "Anmeldung läuft", "Anmeldungen laufen")} in den nächsten 12 Stunden ab. Entscheidest du bis dahin nicht, werden sie gelöscht.`
+        : "In den nächsten 12 Stunden läuft keine Anmeldung ab.",
+      `Prüfen und entscheiden: ${reviewUrl}`,
+      "Diese Mail kommt jede Stunde, solange Bestätigungsmails zurückgehalten werden.",
+    ],
+  };
 }

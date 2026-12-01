@@ -24,11 +24,20 @@ export const ABUSE_LIMITS = Object.keys(ABUSE_LIMIT_DEFAULTS);
 
 export const isLimitValue = (value) => Number.isInteger(value) && value > 0;
 
-// The letter's defaults: every limit and the freemail list.
+// An address for the hourly alert mail, or "" for none.
+export const isAlertAddress = (value) =>
+  value === "" ||
+  (typeof value === "string" &&
+    /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/.test(value));
+
+// The letter's defaults: every limit, the freemail list and the alert
+// recipient, who is the letter's contact address unless `abuse.alertTo` names
+// another.
 export function resolveAbuse(cfg) {
   const merged = {
     ...ABUSE_LIMIT_DEFAULTS,
     freemail: FREEMAIL_DOMAINS,
+    alertTo: cfg.legal?.contactEmail ?? "",
     ...cfg.abuse,
   };
   for (const key of ABUSE_LIMITS)
@@ -41,5 +50,7 @@ export function resolveAbuse(cfg) {
     merged.freemail.some((domain) => typeof domain !== "string")
   )
     throw new Error("config abuse.freemail must be a list of domains");
+  if (!isAlertAddress(merged.alertTo))
+    throw new Error("config abuse.alertTo must be an email address or empty");
   return merged;
 }
