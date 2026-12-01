@@ -129,9 +129,7 @@ test("a Scaleway profile asks for the project id and keeps its fixed region", as
     (l) => l.textContent,
   );
   expect(labels.some((l) => l.startsWith("Projekt-ID"))).toBe(true);
-  expect(labels.some((l) => l.startsWith("Scaleway-API-Schlüssel"))).toBe(
-    true,
-  );
+  expect(labels.some((l) => l.startsWith("Scaleway-API-Schlüssel"))).toBe(true);
   expect(labels.some((l) => l.startsWith("SMTP-Server"))).toBe(false);
   expect(document.body.textContent).toContain("Region fr-par");
   await act(async () => {
@@ -143,6 +141,44 @@ test("a Scaleway profile asks for the project id and keeps its fixed region", as
     provider: "scaleway",
     user: candidate.user,
     region: "France (fr-par)",
+  });
+});
+
+test("the newsletter card says why campaigns wait and saves its own profile", async () => {
+  const main = { source: "deployment", revision: 0, ready: true };
+  const candidate = {
+    provider: "resend",
+    from: "news@example.org",
+    host: "api.resend.com",
+    processor: "Resend",
+    region: "EU",
+    hasCredential: true,
+  };
+  const newsletter = { source: "admin", revision: 1, active: null, candidate };
+  const saved = [];
+  const api = async (path, options) => {
+    if (!options) return Response.json({ ...main, newsletter, campaign: null });
+    saved.push(JSON.parse(options.body));
+    return Response.json({ ...newsletter, revision: 2, campaign: null });
+  };
+  await act(async () =>
+    root.render(<EmailSetup api={api} kind="newsletter" />),
+  );
+  expect(document.querySelector("h2").textContent).toBe("Newsletter-Versand");
+  expect(document.body.textContent).toContain(
+    "Scaleway versendet keine Newsletter.",
+  );
+  expect(document.body.textContent).toContain("Resend-API-Schlüssel");
+  await act(async () => {
+    document
+      .querySelector("form")
+      .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  expect(saved[0]).toMatchObject({
+    action: "save",
+    kind: "newsletter",
+    expectedRevision: 1,
+    profile: { provider: "resend" },
   });
 });
 

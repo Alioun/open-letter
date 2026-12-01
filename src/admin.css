@@ -2035,6 +2035,7 @@ input[type="file"]::file-selector-button {
   background: var(--blue-tint);
 }
 #settings-email-heading,
+#settings-newsletter-email-heading,
 #statistics-heading,
 #settings-general-heading {
   scroll-margin-top: 90px;

@@ -260,7 +260,13 @@ export default function AdminApp() {
   }, [tab, token]);
   const [emailStatus, setEmailStatus] = useState(null);
   const deliveryIssues = deliveryProblems(emailStatus);
-  const [emailDirty, setEmailDirty] = useState(false);
+  // The profile that sends campaign and meeting mailings. Null when the
+  // deployment sends through Scaleway and has no newsletter profile.
+  const campaignMail = emailStatus?.campaign;
+  const noCampaignMail = campaignMail === null;
+  const [mainEmailDirty, setMainEmailDirty] = useState(false);
+  const [newsletterEmailDirty, setNewsletterEmailDirty] = useState(false);
+  const emailDirty = mainEmailDirty || newsletterEmailDirty;
   const [statisticsDirty, setStatisticsDirty] = useState(false);
   const [templates, setTemplates] = useState([]);
   const [stats, setStats] = useState(null);
@@ -338,7 +344,7 @@ export default function AdminApp() {
           audience={audience}
           templates={templates}
           defaultLanguage={DEFAULT_LANG}
-          ready={emailStatus?.ready}
+          ready={campaignMail?.ready}
         />,
         {
           returnFocus,
@@ -889,7 +895,7 @@ export default function AdminApp() {
           !(await askConfirmation(
             <CampaignRetryReview
               review={review}
-              paused={!emailStatus?.ready}
+              paused={!campaignMail?.ready}
             />,
             {
               returnFocus,
@@ -1196,7 +1202,8 @@ export default function AdminApp() {
     bootstrapRequest.current++;
     meetingForm.endSession();
     milestoneForm.endSession();
-    setEmailDirty(false);
+    setMainEmailDirty(false);
+    setNewsletterEmailDirty(false);
     setStatisticsDirty(false);
     signOut();
   }
@@ -1626,6 +1633,27 @@ export default function AdminApp() {
       an und veröffentliche sie. Danach kannst du sie hier wählen.
     </Notice>
   );
+  const noCampaignMailNotice = noCampaignMail && (
+    <Notice
+      tone="warning"
+      title="Newsletter-Versand fehlt"
+      action={
+        <Button
+          type="button"
+          className="admin-button admin-button--small"
+          onClick={() =>
+            navigate("settings", { hash: "settings-newsletter-email-heading" })
+          }
+        >
+          Newsletter-Versand einrichten
+        </Button>
+      }
+    >
+      Scaleway versendet keine Newsletter und Rundmails. Richte in den
+      Einstellungen ein eigenes Profil für den Newsletter-Versand ein. Bis dahin
+      startet hier kein Versand.
+    </Notice>
+  );
 
   return (
     <main className="admin-shell" id="admin-content">
@@ -1750,6 +1778,7 @@ export default function AdminApp() {
                 <p className="admin-muted">
                   Dein Nachrichtenentwurf bleibt beim Neuladen erhalten.
                 </p>
+                {noCampaignMailNotice}
                 {templates.length === 0 && noTemplateNotice}
                 {campaignDraft.error && (
                   <Notice tone="error">{campaignDraft.error}</Notice>
@@ -1909,7 +1938,7 @@ export default function AdminApp() {
                   onClick={sendTest}
                   disabled={
                     campaignSubmission.pending ||
-                    !emailStatus?.ready ||
+                    !campaignMail?.ready ||
                     !scheduleTemplateAvailable ||
                     !testEmail ||
                     testStatus === "sending"
@@ -1957,6 +1986,7 @@ export default function AdminApp() {
                       type="submit"
                       disabled={
                         campaignSubmission.pending ||
+                        noCampaignMail ||
                         !selectedDate ||
                         !selectedTime ||
                         !scheduleTemplateAvailable
@@ -1970,7 +2000,7 @@ export default function AdminApp() {
                       onClick={sendNow}
                       disabled={
                         campaignSubmission.pending ||
-                        !emailStatus?.ready ||
+                        !campaignMail?.ready ||
                         !scheduleTemplateAvailable
                       }
                     >
@@ -2623,6 +2653,7 @@ export default function AdminApp() {
                     Nachrichtenentwurf und Auswahl bleiben in diesem Browser
                     gespeichert.
                   </p>
+                  {noCampaignMailNotice}
                   {templates.length === 0 && noTemplateNotice}
                   {selectionDraft.error && (
                     <Notice tone="error">{selectionDraft.error}</Notice>
@@ -2759,7 +2790,7 @@ export default function AdminApp() {
                     type="button"
                     onClick={sendSelectionTest}
                     disabled={
-                      !emailStatus?.ready ||
+                      !campaignMail?.ready ||
                       !selectionTemplateAvailable ||
                       !selTestEmail ||
                       selTestStatus === "sending"
@@ -2802,6 +2833,7 @@ export default function AdminApp() {
                         type="submit"
                         disabled={
                           selectionSubmission.pending ||
+                          noCampaignMail ||
                           !selectionTemplateAvailable ||
                           !selDate ||
                           !selTime ||
@@ -2817,7 +2849,7 @@ export default function AdminApp() {
                         type="button"
                         onClick={sendSelectionNow}
                         disabled={
-                          !emailStatus?.ready ||
+                          !campaignMail?.ready ||
                           selectionSubmission.pending ||
                           !selectionTemplateAvailable ||
                           selectedSignerIds.size === 0 ||
@@ -2863,6 +2895,15 @@ export default function AdminApp() {
             {zoomMailings && (
               <div className="admin-card">
                 <h2 className="admin-card-title">Automatische E-Mails</h2>
+                {noCampaignMail && (
+                  <Notice tone="warning" title="Newsletter-Versand fehlt">
+                    Link-E-Mail und Erinnerung gehen an alle Angemeldeten. Das
+                    ist eine Rundmail, und Scaleway versendet keine. Sie warten,
+                    bis du in den Einstellungen den Newsletter-Versand
+                    einrichtest. Die Bestätigung einzelner Anmeldungen geht
+                    weiter raus.
+                  </Notice>
+                )}
                 <p className="admin-muted">
                   Gespeicherter Termin: {zoomMailings.eventLabel} (
                   {new Date(zoomMailings.eventAt).toLocaleString("de-DE")}) ·
@@ -2909,6 +2950,12 @@ export default function AdminApp() {
                 Sende die ausgewählte Zoom-E-Mail an eine Testadresse. Die
                 angemeldeten Personen erhalten diesen Test nicht.
               </p>
+              {noCampaignMail && (
+                <p className="admin-muted">
+                  Link-E-Mail und Erinnerung lassen sich erst testen, wenn in
+                  den Einstellungen ein Newsletter-Versand eingerichtet ist.
+                </p>
+              )}
               <div className="field">
                 <label htmlFor={`${fieldId}-30`}>Testadresse</label>
                 <Input
@@ -2937,7 +2984,7 @@ export default function AdminApp() {
                   className="admin-button"
                   onClick={() => sendZoomTest("link")}
                   disabled={
-                    !emailStatus?.ready ||
+                    !campaignMail?.ready ||
                     !zoomTestEmail ||
                     zoomTestStatus === "sending"
                   }
@@ -2949,7 +2996,7 @@ export default function AdminApp() {
                   className="admin-button"
                   onClick={() => sendZoomTest("reminder")}
                   disabled={
-                    !emailStatus?.ready ||
+                    !campaignMail?.ready ||
                     !zoomTestEmail ||
                     zoomTestStatus === "sending"
                   }
@@ -3060,7 +3107,13 @@ export default function AdminApp() {
             </nav>
             <EmailSetup
               api={api}
-              onDirty={setEmailDirty}
+              onDirty={setMainEmailDirty}
+              askConfirmation={askConfirmation}
+            />
+            <EmailSetup
+              api={api}
+              kind="newsletter"
+              onDirty={setNewsletterEmailDirty}
               askConfirmation={askConfirmation}
             />
             <AdminStatistics api={api} onDirtyChange={setStatisticsDirty} />

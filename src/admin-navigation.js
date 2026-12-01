@@ -21,6 +21,7 @@ export function adminAreas() {
 
 export const SETTINGS_SECTIONS = [
   ["settings-email-heading", "E-Mail"],
+  ["settings-newsletter-email-heading", "Newsletter-Versand"],
   ["statistics-heading", "Statistik"],
   ["settings-general-heading", "Ziele & Verwaltung"],
   ["sessions-heading", "Anmeldung"],

@@ -38,6 +38,32 @@ const SERVICES = {
   },
 };
 
+// What differs between the main card and the newsletter card. Scaleway's
+// policy forbids newsletters, so the newsletter card never offers it.
+const KINDS = {
+  main: {
+    title: "E-Mail-Versand",
+    headingId: "settings-email-heading",
+    services: SERVICES,
+    defaultService: "scaleway",
+  },
+  newsletter: {
+    title: "Newsletter-Versand",
+    headingId: "settings-newsletter-email-heading",
+    services: { resend: SERVICES.resend },
+    defaultService: "resend",
+  },
+};
+
+// Who sends newsletters, campaign mail and meeting mailings now.
+function campaignRoute(campaign) {
+  if (!campaign)
+    return "Newsletter, Kampagnen und E-Mails an alle Angemeldeten eines Treffens sind gesperrt. Scaleway versendet keine Newsletter. Richte hier ein eigenes Profil ein, damit das Anmeldeformular den Newsletter anbietet und Kampagnen starten können.";
+  if (campaign.profile === "main")
+    return "Newsletter und Kampagnen gehen über das Hauptprofil oben. Ein eigenes Profil hier übernimmt sie, sobald du es aktivierst.";
+  return `Newsletter und Kampagnen gehen über dieses Profil (${campaign.processor}). Bestätigungsmails gehen weiter über das Hauptprofil.`;
+}
+
 const initial = {
   provider: "mailbox.org",
   from: "",
@@ -219,7 +245,14 @@ export function DeliveryProblems({
   );
 }
 
-export default function EmailSetup({ api, onDirty, askConfirmation }) {
+export default function EmailSetup({
+  api,
+  onDirty,
+  askConfirmation,
+  kind = "main",
+}) {
+  const { title, headingId, services, defaultService } = KINDS[kind];
+  const main = kind === "main";
   const [state, setState] = useState(null);
   const [profile, setProfile] = useState(initial);
   const [providerDrafts, setProviderDrafts] = useState({});
@@ -239,7 +272,7 @@ export default function EmailSetup({ api, onDirty, askConfirmation }) {
   const actionsBlocked = busy || Boolean(conflict);
   const [loadError, setLoadError] = useState("");
   const saved = state?.candidate || state?.active;
-  const service = SERVICES[profile.provider];
+  const service = services[profile.provider];
   const blockers = emailProfileBlockers(saved);
   const profileDirty =
     Boolean(profile.secret) ||
@@ -271,7 +304,7 @@ export default function EmailSetup({ api, onDirty, askConfirmation }) {
         ...initial,
         provider,
         from: profile.from,
-        ...(SERVICES[provider]?.profile ||
+        ...(services[provider]?.profile ||
           (provider === "smtp" ? { host: "", processor: "", region: "" } : {})),
       },
     );
@@ -282,7 +315,8 @@ export default function EmailSetup({ api, onDirty, askConfirmation }) {
     try {
       const response = await api("/api/admin/email");
       if (!response.ok) throw new Error("load failed");
-      const next = await response.json();
+      const all = await response.json();
+      const next = main ? all : { ...all.newsletter, campaign: all.campaign };
       if (
         !Number.isInteger(next.revision) ||
         !["admin", "deployment"].includes(next.source)
@@ -353,6 +387,7 @@ export default function EmailSetup({ api, onDirty, askConfirmation }) {
         method: "POST",
         body: JSON.stringify({
           action,
+          kind,
           expectedRevision: state.revision,
           ...(action === "save" ? { profile } : {}),
           ...extra,
@@ -443,8 +478,8 @@ export default function EmailSetup({ api, onDirty, askConfirmation }) {
   if (!state)
     return (
       <div className="admin-card email-setup">
-        <h2 id="settings-email-heading" tabIndex={-1}>
-          E-Mail-Versand
+        <h2 id={headingId} tabIndex={-1}>
+          {title}
         </h2>
         <p role={loadError ? "alert" : "status"}>
           {loadError || "E-Mail-Konfiguration wird geladen…"}
@@ -572,7 +607,7 @@ export default function EmailSetup({ api, onDirty, askConfirmation }) {
             disabled={actionsBlocked}
             value={service ? "service" : "mailbox"}
             onChange={(v) =>
-              selectProvider(v === "service" ? "scaleway" : "mailbox.org")
+              selectProvider(v === "service" ? defaultService : "mailbox.org")
             }
             options={[
               ["mailbox", "Vorhandenes Postfach"],
@@ -585,7 +620,7 @@ export default function EmailSetup({ api, onDirty, askConfirmation }) {
               disabled={actionsBlocked}
               value={profile.provider}
               onChange={selectProvider}
-              options={Object.entries(SERVICES).map(([key, { name }]) => [
+              options={Object.entries(services).map(([key, { name }]) => [
                 key,
                 name,
               ])}
@@ -917,23 +952,33 @@ export default function EmailSetup({ api, onDirty, askConfirmation }) {
         prerequisite="Nach einem erfolgreichen Test und bestätigtem Empfang verfügbar."
       >
         <div className="email-activation-review">
-          <p id="email-activation-impact">
-            Die Aktivierung gibt den automatischen Versand frei.{" "}
-            {state.queue?.available === false
-              ? "nicht verfügbar"
-              : state.queue?.queued || 0}{" "}
-            Nachrichten warten auf den Versand. Nach der Aktivierung können auch
-            fällige Kampagnen und automatische Zoom-E-Mails starten. Prüfe
-            vorher ihre Termine und veröffentlichten Inhalte.
-          </p>
-          <p>
-            {state.queue?.available === false
-              ? "nicht verfügbar"
-              : state.queue?.failed || 0}{" "}
-            Nachrichten wurden nach mehreren Fehlern angehalten. Abgebrochene
-            Kampagnen und Zoom-E-Mails brauchen eine eigene Freigabe für den
-            erneuten Versand.
-          </p>
+          {main ? (
+            <>
+              <p id="email-activation-impact">
+                Die Aktivierung gibt den automatischen Versand frei.{" "}
+                {state.queue?.available === false
+                  ? "nicht verfügbar"
+                  : state.queue?.queued || 0}{" "}
+                Nachrichten warten auf den Versand. Nach der Aktivierung können
+                auch fällige Kampagnen und automatische Zoom-E-Mails starten.
+                Prüfe vorher ihre Termine und veröffentlichten Inhalte.
+              </p>
+              <p>
+                {state.queue?.available === false
+                  ? "nicht verfügbar"
+                  : state.queue?.failed || 0}{" "}
+                Nachrichten wurden nach mehreren Fehlern angehalten.
+                Abgebrochene Kampagnen und Zoom-E-Mails brauchen eine eigene
+                Freigabe für den erneuten Versand.
+              </p>
+            </>
+          ) : (
+            <p id="email-activation-impact">
+              Nach der Aktivierung gehen Newsletter, Kampagnen und die E-Mails
+              an alle Angemeldeten eines Treffens über dieses Profil. Wartende
+              Kampagnen starten dann.
+            </p>
+          )}
           <Button
             className="admin-button admin-button--primary"
             aria-describedby="email-activation-impact"
@@ -954,9 +999,14 @@ export default function EmailSetup({ api, onDirty, askConfirmation }) {
   );
   return (
     <div className="admin-card email-setup">
-      <h2 id="settings-email-heading" tabIndex={-1}>
-        E-Mail-Versand
+      <h2 id={headingId} tabIndex={-1}>
+        {title}
       </h2>
+      {!main && (
+        <Notice tone={state.campaign ? "info" : "warning"}>
+          {campaignRoute(state.campaign)}
+        </Notice>
+      )}
       {state.jobs?.ready === false && (
         <Notice tone="error" title="Anmeldungen und Versand stehen still">
           Neue Unterschriften und Kampagnen werden nicht angenommen, Löschläufe
@@ -976,13 +1026,15 @@ export default function EmailSetup({ api, onDirty, askConfirmation }) {
         title="Aktueller Versand"
         profile={state.active}
       />
-      <DeliveryProblems
-        state={state}
-        disabled={actionsBlocked}
-        onAction={action}
-        feedback={feedback}
-        confirm={askConfirmation}
-      />
+      {main && (
+        <DeliveryProblems
+          state={state}
+          disabled={actionsBlocked}
+          onAction={action}
+          feedback={feedback}
+          confirm={askConfirmation}
+        />
+      )}
       {activeIdle ? (
         <>
           <Notice
@@ -1017,16 +1069,22 @@ export default function EmailSetup({ api, onDirty, askConfirmation }) {
         steps
       )}
       <p className="admin-muted">
-        Letzter erfolgreicher Versand: {lastSuccess} ·{" "}
-        {MESSAGE_STATUS.map(([status, label]) => {
-          const count =
-            state.messages?.find((m) => m.status === status)?.count || 0;
-          return `${label}: ${count}`;
-        }).join(" · ")}{" "}
-        · In der Warteschlange:{" "}
-        {state.queue?.available === false
-          ? "nicht verfügbar"
-          : state.queue?.queued || 0}
+        Letzter erfolgreicher Versand: {lastSuccess}
+        {main && (
+          <>
+            {" "}
+            ·{" "}
+            {MESSAGE_STATUS.map(([status, label]) => {
+              const count =
+                state.messages?.find((m) => m.status === status)?.count || 0;
+              return `${label}: ${count}`;
+            }).join(" · ")}{" "}
+            · In der Warteschlange:{" "}
+            {state.queue?.available === false
+              ? "nicht verfügbar"
+              : state.queue?.queued || 0}
+          </>
+        )}
       </p>
       <EmailFailure
         failure={state.setupFailure}
