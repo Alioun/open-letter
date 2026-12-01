@@ -14,6 +14,10 @@ export const UI_DEFAULTS = {
     deletionSubmit: "Löschlink anfordern",
     emailProcessing:
       "E-Mails werden über {processor} versendet. Verarbeitungsregion: {region}. Die E-Mail-Adresse wird für die Zustellung an diesen Anbieter übermittelt.",
+    transactionalProcessing:
+      "E-Mails zu deiner Unterschrift und deiner Anmeldung, etwa Bestätigungslinks, werden über {processor} versendet. Verarbeitungsregion: {region}.",
+    campaignProcessing:
+      "Newsletter, Kampagnen-E-Mails und die E-Mails an alle Angemeldeten eines Treffens werden über {processor} versendet. Verarbeitungsregion: {region}. Die E-Mail-Adresse wird für die Zustellung an diese beiden Anbieter übermittelt.",
     unknownRegion: "Bitte beim Verantwortlichen erfragen",
     builtinProcessing:
       "Wir erfassen öffentliche Seitenaufrufe, ungefähre tägliche Besucher, verweisende Domains, Seite und Sprache mit Analytik auf unserem Server. Monatliche pseudonyme Kennungen und Datensätze werden nach 30 Tagen gelöscht. Wir speichern weder rohe IP-Adressen noch rohe User-Agent-Zeichenfolgen, Standort- oder Bildschirmdaten und verknüpfen die Daten nicht mit Unterschriften. DNT/GPC, private Links, Admin, Vorschauen, APIs, Assets und erkannte Bots werden ausgeschlossen. Die Verarbeitung ist nicht anonym; eine Befreiung von Einwilligungserfordernissen wird nicht zugesichert.",
@@ -311,6 +315,10 @@ const UI_EN = {
     deletionSubmit: "Request erasure link",
     emailProcessing:
       "Email is delivered through {processor}. Processing region: {region}. The recipient email address is provided to this processor for delivery.",
+    transactionalProcessing:
+      "Email about your signature and your registration, such as confirmation links, is delivered through {processor}. Processing region: {region}.",
+    campaignProcessing:
+      "Newsletters, campaign email and email to everyone registered for a meeting are delivered through {processor}. Processing region: {region}. The recipient email address is provided to both processors for delivery.",
     unknownRegion: "Please ask the controller",
     builtinProcessing:
       "We use Analytik on our server for public page views, approximate daily visitors, referring domains, pages and languages. Monthly pseudonymous identifiers and records are retained for 30 days. We store no raw IP addresses, raw user agents, location or screen data, and never link statistics to signers. DNT/GPC, private links, admin, previews, APIs, assets and recognised bots are excluded. This processing is not anonymous, and no automatic exemption from consent requirements is claimed.",
