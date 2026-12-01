@@ -37,6 +37,16 @@ CREATE TABLE IF NOT EXISTS signers (
   -- not gone out; NULL once it has.
   token_expires_at              TEXT,
   mail_wait_until               TEXT,
+  -- A sign-up whose confirmation mail a limit held (server/signup-guard.js):
+  -- which limit (held_reason), the admin's group for it (held_group, such as
+  -- 'domain:bundestag.de' or 'freemail') and since when. NULL when not held.
+  -- Holding sets mail_wait_until to held_at plus privacy.heldSignupHours.
+  held_reason                   TEXT,
+  held_group                    TEXT,
+  held_at                       TEXT,
+  -- When the last confirmation or "already signed" mail for this address was
+  -- queued or released, for the limit of mails per address and day.
+  last_signup_mail_at           TEXT,
   deletion_token                TEXT UNIQUE,
   deletion_token_expires_at     TEXT,
   unsubscribe_token             TEXT UNIQUE,
@@ -217,6 +227,27 @@ CREATE TABLE IF NOT EXISTS erasure_log (
   at          TEXT NOT NULL,
   PRIMARY KEY (email_hmac, kind)
 );
+
+-- One row per sign-up decision, kept privacy.signupLogDays (db/signup-log.js).
+-- No address, name, signer id or token. `domain` is the recipient's
+-- registrable domain; the hashes are keyed HMACs of the client's address, its
+-- /24 or /48 network and its user agent. `event` is a key of
+-- config/signup-events.js, `reason` the limit or check behind it.
+CREATE TABLE IF NOT EXISTS signup_log (
+  id        INTEGER PRIMARY KEY,
+  at        TEXT NOT NULL,
+  event     TEXT NOT NULL,
+  reason    TEXT,
+  domain    TEXT,
+  freemail  INTEGER NOT NULL DEFAULT 0,
+  ip_hash   TEXT,
+  net_hash  TEXT,
+  ua_hash   TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_signup_log_domain ON signup_log (domain, at);
+CREATE INDEX IF NOT EXISTS idx_signup_log_event ON signup_log (event, at);
+CREATE INDEX IF NOT EXISTS idx_signup_log_at ON signup_log (at);
 
 -- Pending "delete my data" requests from the privacy-policy form. Keyed by
 -- email, not by signer, so an address that only registered for the Treffen can

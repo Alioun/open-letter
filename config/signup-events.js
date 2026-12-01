@@ -1,0 +1,30 @@
+// What the sign-up log (signup_log) can hold: every event the server may
+// record, with the German line the admin shows for it. The server refuses an
+// unknown event. A row's `reason` says which limit or check applied.
+export const SIGNUP_EVENTS = {
+  // The confirmation mail was queued.
+  mailed: "Bestätigungs-E-Mail gesendet",
+  // The mail saying the address has already signed was queued.
+  "already-signed": "Hinweis „schon unterschrieben“ gesendet",
+  // The sign-up is stored and its mail waits for the admin. `reason` is the
+  // limit: domain, freemail-domain, freemail-total, hold-all, bot-noanswer or
+  // fast-form.
+  held: "E-Mail zurückgehalten",
+  // No mail: the address already got its mail for the day.
+  "address-limit": "Keine E-Mail: Adresse hat heute schon eine bekommen",
+  // Refused: too many sign-ups from this network in the last hour.
+  "ip-limit": "Abgelehnt: zu viele Unterschriften aus diesem Netz",
+  // Refused: the bot check failed.
+  "bot-fail": "Abgelehnt: Bot-Prüfung nicht bestanden",
+  // Dropped without a word: the hidden form field was filled in.
+  honeypot: "Verworfen: verstecktes Feld ausgefüllt",
+  // Dropped without a word: the address is on the block list.
+  blocked: "Verworfen: Adresse gesperrt",
+  "not-me": "„Nicht ich“ gemeldet",
+  released: "Zurückgehaltene E-Mail freigegeben",
+  discarded: "Zurückgehaltene Anmeldung gelöscht",
+  expired: "Zurückgehaltene Anmeldung abgelaufen",
+};
+
+// The events that sent a mail. The hourly limits per domain count these.
+export const MAILED_EVENTS = ["mailed", "already-signed"];

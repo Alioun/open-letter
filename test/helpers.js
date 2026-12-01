@@ -17,6 +17,7 @@ const APP_TABLES = [
   "admin_merges",
   "admin_actions",
   "mailing_deliveries",
+  "signup_log",
 ];
 
 // Honker tables exist only after initJobs() has run.

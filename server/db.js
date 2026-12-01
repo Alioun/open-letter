@@ -926,6 +926,9 @@ export async function insertSigner({
              pending_ref = excluded.pending_ref,
              invite_show_name = excluded.invite_show_name,
              lang = excluded.lang,
+             held_reason = NULL,
+             held_group = NULL,
+             held_at = NULL,
              created_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
          WHERE signers.verified = 0 AND ${signupEndsAt("signers.")} <= ?
        RETURNING id, verified`,
@@ -953,14 +956,62 @@ export async function insertSigner({
   if (existing?.verified) return { ok: false, alreadyVerified: true };
   // The original confirmation is mailed again, so the kept sign-up waits for
   // that mail from now. The entered values stay, and so does the validity of
-  // a link that already went out.
+  // a link that already went out. A held sign-up keeps waiting for the team
+  // as long as it was held for.
   await db
     .query(
       `UPDATE signers /* public-neutral */ SET mail_wait_until = ?
-       WHERE email = ? AND verified = 0`,
+       WHERE email = ? AND verified = 0 AND held_at IS NULL`,
     )
     .run(iso(expiresAt), email);
   return { ok: true, alreadyVerified: false, pendingKept: true };
+}
+
+// What the sign-up guard needs to know about an address before it decides
+// (server/signup-guard.js). `pending` is an unconfirmed sign-up that has not
+// run out; `held` its hold, if a limit held its mail.
+export async function getSignupState(email) {
+  const row = await db
+    .query(
+      `SELECT verified, held_reason, held_group, last_signup_mail_at,
+              verified = 0 AND ${signupEndsAt()} > ? AS pending
+       FROM signers WHERE email = ?`,
+    )
+    .get(nowIso(), email);
+  return {
+    blocked: await isSigningBlocked(email),
+    verified: Boolean(row?.verified),
+    pending: Boolean(row?.pending),
+    held:
+      row?.pending && row.held_reason
+        ? { reason: row.held_reason, group: row.held_group }
+        : null,
+    lastMailAt: row?.last_signup_mail_at
+      ? new Date(row.last_signup_mail_at)
+      : null,
+  };
+}
+
+// Holds an unconfirmed sign-up's mail until `until`. A sign-up held already
+// keeps the hold it has and the time it waits.
+export async function holdSignup(email, { reason, group, at, until }) {
+  await db
+    .query(
+      `UPDATE signers /* public-neutral */
+       SET held_reason = ?, held_group = ?, held_at = ?, mail_wait_until = ?
+       WHERE email = ? AND verified = 0 AND held_at IS NULL`,
+    )
+    .run(reason, group, iso(at), iso(until), email);
+}
+
+// A confirmation or "already signed" mail for this address was queued.
+export async function noteSignupMail(email, at) {
+  await db
+    .query(
+      `UPDATE signers /* public-neutral */ SET last_signup_mail_at = ?
+       WHERE email = ?`,
+    )
+    .run(iso(at), email);
 }
 
 // What an unconfirmed sign-up will publish, shown on the confirmation page

@@ -37,6 +37,11 @@ export const PRIVACY_DEFAULTS = {
   // The admin's Protokoll keeps what the team changed (with old and new values
   // of signature edits, never an address) this many days.
   adminLogDays: 30,
+  // The sign-up log (db/signup-log.js) keeps its rows this many days.
+  signupLogDays: 7,
+  // A sign-up whose confirmation mail a limit held waits this long for the
+  // team to release the mail. Without a release it then ends.
+  heldSignupHours: 72,
 };
 
 // Backup retention in effect: BACKUP_KEEP from the environment when set,
@@ -109,5 +114,7 @@ export function resolvePrivacy(cfg) {
     treffenRetentionMs: merged.treffenRetentionDays * DAY,
     erasureLogMs: merged.erasureLogDays * DAY,
     deliveryLogMs: merged.deliveryLogDays * DAY,
+    signupLogMs: merged.signupLogDays * DAY,
+    heldSignupMs: merged.heldSignupHours * HOUR,
   };
 }
