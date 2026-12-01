@@ -224,7 +224,6 @@ import {
   sendDeletionEmail,
   sendRenderedEmail,
   dispatchEmail,
-  sendBatchEmails,
   buildUnsubscribeHeaders,
   renderEmailHtml,
   interpolateTemplate,

@@ -260,28 +260,6 @@ export function dispatchEmail(prepare, options) {
   return emailManager.send(prepare, options);
 }
 
-export async function sendBatchEmails(
-  emails,
-  idempotencyKey = null,
-  { onDelivered = async () => {} } = {},
-) {
-  let failure;
-  for (const message of emails) {
-    try {
-      await emailManager.send(message, {
-        priority: "campaign",
-        scope: `${idempotencyKey || "batch"}:${message.to}`,
-      });
-      await onDelivered([message]);
-    } catch (error) {
-      if (error.defer && error.message !== "provider-reconciliation-required")
-        throw error;
-      failure ||= error;
-    }
-  }
-  if (failure) throw failure;
-}
-
 export async function sendDeletionEmail({
   to,
   token,
