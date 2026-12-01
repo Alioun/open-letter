@@ -510,3 +510,49 @@ test("a policy upgraded before the sign-up log gains its paragraph after the han
     "nach 7 Tagen, aus Sicherungskopien spätestens 48 Stunden später",
   );
 });
+
+test("a policy from before the bot check gains its Turnstile paragraph after the sign-up log, shown only while Turnstile is chosen", () => {
+  const log = `<p>${signupLogPrivacy(...SIGNUP_LOG_PLACEHOLDERS)}</p>`;
+  const placeholder = "<p>{{botCheckProcessing}}</p>";
+  const current = sanitizeRich(
+    initialDocument().locales[DEFAULT_LANG].copy["legal.privacyHtml"],
+  );
+  expect(current).toContain(`${log}${placeholder}`);
+  const published = current
+    .replace(placeholder, "")
+    .replace("</h4>", "</h4><p>Unser Team arbeitet nach der DS-GVO.</p>");
+  const stored = initialDocument();
+  stored.locales[DEFAULT_LANG].copy["legal.privacyHtml"] = published;
+  const { record } = upgradeStoredDocument(initialDocument(), null);
+  const before = {
+    ...record,
+    steps: {
+      [DEFAULT_LANG]: ["earlier-defaults", "admin-disclosures", "signup-log"],
+    },
+  };
+
+  const first = upgradeStoredDocument(stored, before);
+  const html = first.document.locales[DEFAULT_LANG].copy["legal.privacyHtml"];
+  expect(html).toBe(published.replace(log, `${log}${placeholder}`));
+  const twice = upgradeStoredDocument(first.document, first.record).document;
+  expect(twice.locales[DEFAULT_LANG].copy["legal.privacyHtml"]).toBe(html);
+  expect(() => cleanDocument(twice)).not.toThrow();
+
+  const config = configFromDocument(twice, DEFAULT_LANG);
+  const pow = renderPrivacy({ ...config, botCheck: { kind: "pow" } });
+  expect(pow).not.toMatch(/Cloudflare|botCheckProcessing|<p><\/p>/);
+  const turnstile = renderPrivacy({
+    ...config,
+    botCheck: { kind: "turnstile", siteKey: "1x00000000000000000000AA" },
+  });
+  // The example letter is in English, and so are its labels.
+  expect(turnstile).toContain(
+    "The provider is Cloudflare, Inc., which processes the data on our behalf.",
+  );
+  expect(turnstile).toMatch(/IP address, the TLS fingerprint .*(user agent)/);
+  expect(turnstile).toContain("EU-US Data Privacy Framework");
+  expect(turnstile).toContain("loads only once you start filling in the form");
+  expect(turnstile).toContain(
+    `<a href="https://www.cloudflare.com/turnstile-privacy-policy/" rel="noopener">Cloudflare's Turnstile Privacy Addendum</a>`,
+  );
+});

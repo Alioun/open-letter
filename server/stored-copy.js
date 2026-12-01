@@ -325,10 +325,31 @@ function withSignupLog(html, language) {
     : html + log;
 }
 
+// The step "bot-check": the paragraph on Cloudflare Turnstile, which the page
+// fills in only while the form uses it (config/public-privacy.js). It goes
+// after the sign-up log paragraph, or at the end when the team rewrote that
+// one.
+function withBotCheck(html, language) {
+  const placeholder = "<p>{{botCheckProcessing}}</p>";
+  if (html.includes("{{botCheckProcessing}}")) return html;
+  const log = paragraph(
+    signupLogPrivacy(
+      "{{signupLogDays}}",
+      "{{backupRetentionHours}}",
+      "{{heldSignupHours}}",
+      language,
+    ),
+  );
+  return html.includes(log)
+    ? swap(html, log, log + placeholder)
+    : html + placeholder;
+}
+
 // The steps that add paragraphs to a privacy policy, in the order they came.
 const POLICY_STEPS = {
   "admin-disclosures": withAdminDisclosures,
   "signup-log": withSignupLog,
+  "bot-check": withBotCheck,
 };
 
 // `html` with every policy step not yet `done`.

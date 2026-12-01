@@ -1420,6 +1420,38 @@ h1.headline .banner {
   margin: 18px 0 26px;
 }
 
+/* The bot check above the sign button (src/BotCheck.jsx). Its box keeps its
+   height before the widget loads, so the button does not move. ALTCHA's box
+   takes the form's inputs and checkboxes through its own variables. */
+.bot-check {
+  margin: -8px 0 18px;
+}
+
+.bot-check--pow {
+  min-height: 48px;
+  font-size: 13.5px;
+  --altcha-max-width: 100%;
+  --altcha-padding: 12px;
+  --altcha-border-width: 1.5px;
+  --altcha-border-color: var(--akzent);
+  --altcha-border-radius: var(--radius-input, 0);
+  --altcha-color-base: var(--weiss);
+  --altcha-color-base-content: var(--akzent);
+  --altcha-color-primary: var(--rot);
+  --altcha-color-success: var(--rot);
+  --altcha-color-success-content: var(--weiss);
+  --altcha-color-error: var(--fehler);
+  --altcha-checkbox-size: 20px;
+  --altcha-checkbox-border-color: var(--akzent);
+  --altcha-checkbox-border-radius: var(--radius-check, 0);
+  --altcha-checkbox-outline-color: var(--rot);
+  --altcha-spinner-color: var(--rot);
+}
+
+.bot-check--turnstile {
+  min-height: 65px;
+}
+
 .check,
 .sign-visibility label {
   display: flex;

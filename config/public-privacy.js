@@ -22,6 +22,17 @@ function emailProcessing(email, labels) {
   return `${line(labels.transactionalProcessing, main)} ${line(labels.campaignProcessing, email.campaign)}`;
 }
 
+export const TURNSTILE_ADDENDUM =
+  "https://www.cloudflare.com/turnstile-privacy-policy/";
+
+// The paragraph on Cloudflare Turnstile, as HTML, while the form uses it.
+// Proof-of-work sends nothing to anyone, and then the paragraph goes away.
+function botCheckProcessing(config, labels) {
+  if (config.botCheck?.kind !== "turnstile") return null;
+  const link = `<a href="${TURNSTILE_ADDENDUM}" rel="noopener">${esc(labels.turnstileAddendum)}</a>`;
+  return esc(labels.turnstileProcessing).replace("{addendum}", link);
+}
+
 export function renderPrivacy(config) {
   const facts = resolvePrivacy(config);
   const labels = config.ui.privacy;
@@ -41,8 +52,14 @@ export function renderPrivacy(config) {
     emailProcessing: email,
     analyticsProcessing: analytics,
   };
-  return String(config.legal.privacyHtml || "").replace(
-    /\{\{(\w+)\}\}/g,
-    (all, key) => (key in values ? esc(values[key]) : all),
-  );
+  const botCheck = botCheckProcessing(config, labels);
+  return String(config.legal.privacyHtml || "")
+    .replace(/<p>\{\{botCheckProcessing\}\}<\/p>/g, botCheck ? "$&" : "")
+    .replace(/\{\{(\w+)\}\}/g, (all, key) =>
+      key === "botCheckProcessing"
+        ? (botCheck ?? "")
+        : key in values
+          ? esc(values[key])
+          : all,
+    );
 }

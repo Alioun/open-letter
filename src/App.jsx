@@ -32,6 +32,7 @@ import {
   signerRowSubtitle,
 } from "../config/signer-details.js";
 import { ZoomForm } from "./ZoomForm";
+import { useBotCheck } from "./BotCheck.jsx";
 import { KV_NONE, regionLabels } from "../config/region.js";
 import { fillText } from "../config/ui.js";
 import {
@@ -924,6 +925,7 @@ export default function App({
             }
             kvNames={signFormKvNames}
             occNames={signFormOccNames}
+            botCheck={preview ? null : cfg.botCheck}
           />
         )}
       </div>
@@ -1855,6 +1857,7 @@ const SignForm = memo(function SignForm({
   notice,
   kvNames,
   occNames,
+  botCheck,
 }) {
   const cfg = useCampaignConfig();
   const INVITES = Boolean(cfg.features.inviteLinks);
@@ -1874,6 +1877,10 @@ const SignForm = memo(function SignForm({
   const [submitting, setSubmitting] = useState(false);
   const nameRef = useRef(null);
   const emailRef = useRef(null);
+  const bot = useBotCheck(botCheck, {
+    strings: cfg.ui.botCheck,
+    lang: cfg.brand.lang,
+  });
 
   const visibilityFields = [
     cfg.features.kreisverbandField && cfg.sign.fields.kreisverband.label,
@@ -1902,6 +1909,7 @@ const SignForm = memo(function SignForm({
     e.preventDefault();
     if (!validate()) return;
     setSubmitting(true);
+    const answer = await bot.take();
     const ok = await onSubmit({
       name: name.trim(),
       email: email.trim(),
@@ -1915,7 +1923,9 @@ const SignForm = memo(function SignForm({
       }),
       ...(INVITES && { inviteShowName }),
       remarks,
+      ...answer,
     });
+    bot.renew();
     setSubmitting(false);
     if (!ok) return;
     setName("");
@@ -1931,7 +1941,12 @@ const SignForm = memo(function SignForm({
   }
 
   return (
-    <form className="form-card" onSubmit={submit} noValidate>
+    <form
+      className="form-card"
+      onSubmit={submit}
+      onFocus={bot.start}
+      noValidate
+    >
       <span className="badge">{cfg.ui.signForm.badge}</span>
       <h3>{cfg.sign.formTitle || "Unterschreiben in 30 Sekunden"}</h3>
       <div className="sub2">
@@ -2142,6 +2157,7 @@ const SignForm = memo(function SignForm({
         )}
       </div>
 
+      {bot.element}
       <button type="submit" className="submit" disabled={submitting}>
         {submitting ? cfg.ui.signForm.submitting : cfg.hero.ctaPrimary}{" "}
         <span className="arrow" aria-hidden="true">

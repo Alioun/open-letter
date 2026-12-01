@@ -393,6 +393,7 @@ export function DefaultPrivacyBody({ config: cfg }) {
           privacy.heldSignupHours,
         )}
       </p>
+      <p>{"{{botCheckProcessing}}"}</p>
       <p>
         Wenn du zustimmst, dass dein Name öffentlich angezeigt wird, erscheinen
         dein Name
