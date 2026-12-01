@@ -183,8 +183,11 @@ export default {
     // env; never put them here.
     // provider: "scaleway",
     // How long the provider keeps sent mail (content, metadata, delivery
-    // events, logs). Quoted in the privacy policy. Resend: 30 days on all
-    // non-Enterprise plans (resend.com/docs/knowledge-base/account-quotas-and-limits).
+    // events, logs), for the operator's deletion checklist. Resend: 30 days
+    // on all non-Enterprise plans
+    // (resend.com/docs/knowledge-base/account-quotas-and-limits). Scaleway
+    // deletes the content after delivery and keeps the metadata while the
+    // sending domain stays registered.
     providerRetentionDays: 30,
     // Read only when provider === "smtp". Uncomment and set the non-secret
     // connection details; SMTP_USER / SMTP_PASS come from env.

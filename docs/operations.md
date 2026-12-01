@@ -199,7 +199,7 @@ The privacy policy promises deletion when the campaign ends. The app does not pe
 2. Stop the app. Delete `DATABASE_PATH`, its `-wal` and `-shm` files, and adjacent `*.pre-restore-*` copies.
 3. Delete backups in `BACKUP_DIR` and any off-site copies.
 4. Delete copied signer and meeting lists from spreadsheets, email, or shared drives. Ask recipients of those copies to delete them too.
-5. Delete the site's analytics data. Check the mail provider's retention period, configured as `email.providerRetentionDays`, and delete retained mail earlier if needed.
+5. Delete the site's analytics data. Check each mail provider's retention, and delete retained mail earlier if needed. `email.providerRetentionDays` records Resend's 30 days. Scaleway deletes the content after delivery and keeps the metadata while the sending domain stays registered.
 6. Record the deletion date and the data removed.
 
 ## Durable jobs
