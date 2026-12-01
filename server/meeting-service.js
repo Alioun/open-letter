@@ -46,6 +46,8 @@ export function createMeetingService({
       {
         scope: meetingScope(kind, config, recipient),
         priority,
+        mailKind: priority === "campaign" ? "meeting" : kind,
+        mailing,
         eligible: async (connection) =>
           (await repository.isCurrent(config.generation, { connection })) &&
           (await authorizeRecipient(identity, {

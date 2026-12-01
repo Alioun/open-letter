@@ -7,8 +7,9 @@
 // DATABASE_ENCRYPTION_KEY), never the address itself, plus what happened and
 // when. They are kept for privacy.erasureLogDays (longer than backups are kept,
 // so every backup that could still be restored is covered), then deleted.
-// Signing blocks are the exception: they keep an address from signing again,
-// so they stay as long as a signature may (privacy.signerRetentionYears).
+// Signing blocks and undeliverable entries are the exception: they keep an
+// address from signing or getting mail again, so they stay as long as a
+// signature may (privacy.signerRetentionYears).
 //
 // Every function takes the connection explicitly: the restore script works on
 // connections of its own.
@@ -42,6 +43,10 @@ export const UNBLOCK_SIGNING = "unblock-signing"; // that block, lifted again
 // "Nicht ich": the mailbox's unconfirmed sign-ups deleted. Keyed by the
 // mailbox's block key, like BLOCK_SIGNING.
 export const DISCARD_PENDING = "discard-pending";
+// A provider reported a hard bounce for the mailbox, or a complaint about a
+// mail other than a confirmation mail (server/feedback.js). No mail goes to
+// it any more. Keyed by the mailbox's block key and kept like a block.
+export const UNDELIVERABLE = "undeliverable";
 
 export async function recordErasure(db, email, kind, at = new Date()) {
   await recordErasureHmac(db, emailHmac(email), kind, at);
@@ -76,12 +81,14 @@ export async function purgeErasureLog(db, before, blocksBefore) {
   const res = await db
     .query(
       `DELETE FROM erasure_log /* public-neutral */
-       WHERE (kind != ? AND at < ?) OR (kind = ? AND at < ?)`,
+       WHERE (kind NOT IN (?, ?) AND at < ?) OR (kind IN (?, ?) AND at < ?)`,
     )
     .run(
       BLOCK_SIGNING,
+      UNDELIVERABLE,
       before.toISOString(),
       BLOCK_SIGNING,
+      UNDELIVERABLE,
       blocksBefore.toISOString(),
     );
   return res?.changes ?? 0;

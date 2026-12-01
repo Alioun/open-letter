@@ -23,6 +23,9 @@ export const SIGNUP_EVENTS = {
   blocked: "Verworfen: Adresse gesperrt",
   // A recipient pressed "Nicht ich" in a confirmation mail (server/not-me.js).
   "not-me": "„Nicht ich“ gemeldet",
+  // A recipient marked a confirmation mail as spam, and the mail provider
+  // reported it (server/feedback.js). It counts like "Nicht ich".
+  complaint: "Bestätigungsmail als Spam gemeldet",
   released: "Zurückgehaltene E-Mail freigegeben",
   // A released mail went out. The limits for new sign-ups do not count it.
   "release-sent": "Freigegebene E-Mail gesendet",
@@ -35,4 +38,4 @@ export const MAILED_EVENTS = ["mailed", "already-signed"];
 
 // The events that count toward holding every confirmation mail
 // (server/hold-all.js): recipients who say they never signed.
-export const HOLD_ALL_EVENTS = ["not-me"];
+export const HOLD_ALL_EVENTS = ["not-me", "complaint"];

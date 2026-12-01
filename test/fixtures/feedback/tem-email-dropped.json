@@ -1,0 +1,15 @@
+{
+  "id": "1d0c9e2a-6f3b-4a87-9b0e-5d2f7c8a1b34",
+  "type": "email_dropped",
+  "organization_id": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+  "project_id": "6f2a0c1e-4b7d-4e2a-9c3f-1a2b3c4d5e6f",
+  "domain_id": "8e7d6c5b-4a39-4281-9f0e-1d2c3b4a5f6e",
+  "domain_name": "example.org",
+  "created_at": "2026-11-22T23:41:12Z",
+  "email_id": "b3a2c1d0-9e8f-4a7b-8c6d-5e4f3a2b1c0d",
+  "email_from": "brief@example.org",
+  "email_to": "rosa@verein.de",
+  "email_headers": [{ "key": "Subject", "value": "Bitte bestätige deine Unterschrift" }],
+  "email_response_code": 550,
+  "email_response_message": "5.1.1 The email account that you tried to reach does not exist"
+}

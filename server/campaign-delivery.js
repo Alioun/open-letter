@@ -178,6 +178,8 @@ export function createCampaignDelivery({
           },
           {
             priority: "campaign",
+            mailKind: "campaign",
+            mailing,
             scope: `campaign-${campaign.id}:${recipient.email}`,
             eligible: (connection) =>
               authorizeRecipient(identity, { audience, connection }),

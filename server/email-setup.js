@@ -8,6 +8,7 @@ import { RevisionConflict } from "./publications.js";
 import { resolvePrivacy } from "../config/privacy.js";
 import { ensureEmailAttemptSubjects } from "../db/email-attempts.js";
 import { emailHmac } from "../db/erasure-log.js";
+import { isUndeliverable } from "./feedback.js";
 import {
   EMAIL_TEST_SUBJECT,
   identifiedEmailTest,
@@ -760,7 +761,9 @@ export async function createEmailManager(
     // `onAccepted(connection, acceptedAt)` runs once the mail service has
     // taken the mail, with the time it did. A call for a mail that went out
     // on an earlier call gets that earlier time, so what it writes has to
-    // depend on the time alone.
+    // depend on the time alone. `mailKind` and `mailing` say what the mail
+    // is, so a provider's later bounce or complaint finds it
+    // (server/feedback.js).
     async send(
       payload,
       {
@@ -768,6 +771,8 @@ export async function createEmailManager(
         scope,
         eligible = async () => true,
         onAccepted,
+        mailKind = null,
+        mailing = null,
       } = {},
     ) {
       if (inDatabaseTransaction())
@@ -787,6 +792,16 @@ export async function createEmailManager(
       }
       if (typeof payload === "function") payload = await payload();
       if (!payload) return;
+      // Whether the mail may still go out. Checked after each wait for the
+      // quota and again right before the mail leaves, so a block or a pause
+      // that comes during the wait stops it. A provider reported the mailbox
+      // undeliverable, or its owner complained: no mail goes to it.
+      // `eligible` may also defer the mail by throwing DeliveryDeferred.
+      const mayDeliver = async (c) => {
+        for (const to of [payload.to].flat())
+          if (await isUndeliverable(c, to)) return false;
+        return eligible(c);
+      };
       if (priority === "transactional") waitingTransactional++;
       try {
         for (;;) {
@@ -865,7 +880,7 @@ export async function createEmailManager(
                   return 100;
                 if (quota?.next_at > now)
                   return Math.min(1500, quota.next_at - now);
-                if (!(await eligible(connection))) return -1;
+                if (!(await mayDeliver(connection))) return -1;
                 await connection
                   .query(
                     "INSERT INTO email_quota /* public-neutral */ (account,next_at,cooldown_until) VALUES (?,?,0) ON CONFLICT(account) DO UPDATE SET next_at=excluded.next_at",
@@ -883,7 +898,7 @@ export async function createEmailManager(
                   const at = new Date().toISOString();
                   await connection
                     .query(
-                      "INSERT INTO email_attempts /* public-neutral */ (scope,profile_revision,provider,profile_kind,status,correlation_id,updated_at,subject_hmac,created_at) VALUES (?,?,?,?,'attempting',?,?,?,?)",
+                      "INSERT INTO email_attempts /* public-neutral */ (scope,profile_revision,provider,profile_kind,status,correlation_id,updated_at,subject_hmac,created_at,mail_kind,mailing) VALUES (?,?,?,?,'attempting',?,?,?,?,?,?)",
                     )
                     .run(
                       scope,
@@ -894,17 +909,21 @@ export async function createEmailManager(
                       at,
                       emailHmac(payload.to),
                       at,
+                      mailKind,
+                      mailing,
                     );
                 } else {
                   await connection
                     .query(
-                      "UPDATE email_attempts /* public-neutral */ SET status='attempting',profile_revision=?,provider=?,profile_kind=?,updated_at=? WHERE scope=?",
+                      "UPDATE email_attempts /* public-neutral */ SET status='attempting',profile_revision=?,provider=?,profile_kind=?,updated_at=?,mail_kind=COALESCE(?,mail_kind),mailing=COALESCE(?,mailing) WHERE scope=?",
                     )
                     .run(
                       profile.revision,
                       profile.provider,
                       kind,
                       new Date().toISOString(),
+                      mailKind,
+                      mailing,
                       scope,
                     );
                 }
@@ -927,22 +946,27 @@ export async function createEmailManager(
         if (onAccepted) await onAccepted(connection, attempt.updated_at);
         return;
       }
-      if (!(await eligible(connection))) {
-        inFlight.delete(scope);
-        if (createdAttempt)
-          await connection
-            .query(
-              "DELETE FROM email_attempts /* public-neutral */ WHERE scope=? AND status='attempting'",
-            )
-            .run(scope);
-        else
-          await connection
-            .query(
-              "UPDATE email_attempts /* public-neutral */ SET status=? WHERE scope=? AND status='attempting'",
-            )
-            .run(previous?.status || "retryable", scope);
-        return;
+      let go = false;
+      try {
+        go = await mayDeliver(connection);
+      } finally {
+        if (!go) {
+          inFlight.delete(scope);
+          if (createdAttempt)
+            await connection
+              .query(
+                "DELETE FROM email_attempts /* public-neutral */ WHERE scope=? AND status='attempting'",
+              )
+              .run(scope);
+          else
+            await connection
+              .query(
+                "UPDATE email_attempts /* public-neutral */ SET status=? WHERE scope=? AND status='attempting'",
+              )
+              .run(previous?.status || "retryable", scope);
+        }
       }
+      if (!go) return;
       let result;
       let acceptedAt;
       try {

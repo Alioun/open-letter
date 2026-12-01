@@ -29,7 +29,9 @@ CREATE TABLE IF NOT EXISTS email_attempts (
   updated_at TEXT NOT NULL,
   diagnostic TEXT,
   provider_message_id TEXT,
-  profile_kind TEXT
+  profile_kind TEXT,
+  mail_kind TEXT,
+  mailing TEXT
 );
 CREATE TABLE IF NOT EXISTS email_quota (
   account TEXT PRIMARY KEY,

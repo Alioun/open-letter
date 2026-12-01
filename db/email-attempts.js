@@ -76,6 +76,10 @@ export async function ensureEmailAttemptSubjects(db, hmac = emailHmac) {
         "created_at",
         "provider_message_id",
         "profile_kind",
+        // What the mail was, so a provider's feedback about it finds it
+        // (server/feedback.js): its kind and, for a mailing, which one.
+        "mail_kind",
+        "mailing",
       ]) {
         if (!columns.has(column))
           await db.run(`ALTER TABLE email_attempts ADD COLUMN ${column} TEXT`);

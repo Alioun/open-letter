@@ -253,6 +253,22 @@ CREATE INDEX IF NOT EXISTS idx_signup_log_domain ON signup_log (domain, at);
 CREATE INDEX IF NOT EXISTS idx_signup_log_event ON signup_log (event, at);
 CREATE INDEX IF NOT EXISTS idx_signup_log_at ON signup_log (at);
 
+-- What the mail providers reported back (server/feedback.js): one row per
+-- hard bounce or complaint, kept FEEDBACK_RETENTION_MS. The provider's event
+-- id drops a delivery the provider repeats. No address: `mail_kind` and
+-- `mailing` come from the send attempt the event names, and the campaign
+-- pause (server/campaign-pause.js) counts the rows.
+CREATE TABLE IF NOT EXISTS feedback_events (
+  event_id   TEXT PRIMARY KEY,
+  provider   TEXT NOT NULL,
+  kind       TEXT NOT NULL,
+  mail_kind  TEXT,
+  mailing    TEXT,
+  at         TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_feedback_events_kind ON feedback_events (kind, at);
+
 -- Bot-check answers already used (server/bot-check.js): a proof-of-work
 -- challenge's nonce or a hash of a Turnstile token, kept until the answer
 -- would have run out, so none counts twice.

@@ -1,0 +1,19 @@
+{
+  "type": "email.bounced",
+  "created_at": "2026-11-22T23:41:12.126Z",
+  "data": {
+    "broadcast_id": null,
+    "created_at": "2026-11-22T23:41:11.894Z",
+    "email_id": "56761188-7520-42d8-8898-ff6fc54ce618",
+    "message_id": "<111-222-333@email.example.com>",
+    "from": "Offener Brief <brief@example.org>",
+    "to": ["rosa@verein.de"],
+    "subject": "Bitte bestätige deine Unterschrift",
+    "bounce": {
+      "message": "The recipient's email address is on the suppression list because it has a recent history of producing hard bounces.",
+      "subType": "Suppressed",
+      "type": "Permanent"
+    },
+    "tags": {}
+  }
+}

@@ -70,7 +70,13 @@ export function notMeLink(baseUrl, email, lang) {
 // A press for the mailbox whose block key is `subject`. Run inside
 // durableWork.run. A mailbox blocked already logs and counts nothing.
 // Returns whether this press blocked it and whether it started a hold-all.
-export async function pressNotMe(subject, now = new Date()) {
+// A provider's complaint about a confirmation mail (server/feedback.js) does
+// the same and logs `complaint`, with the domain of the `address` it names.
+export async function pressNotMe(
+  subject,
+  now = new Date(),
+  { event = "not-me", address = null } = {},
+) {
   const pending = await discardPendingSignups(db, subject);
   await recordErasureHmac(db, subject, DISCARD_PENDING, now);
   const blocked = await db
@@ -78,14 +84,13 @@ export async function pressNotMe(subject, now = new Date()) {
     .get(subject, BLOCK_SIGNING);
   if (blocked) return { blocked: false, holdAllStarted: false };
   await recordErasureHmac(db, subject, BLOCK_SIGNING, now);
-  const domain = pending.length
-    ? registrableDomain(
-        pending[0].email.slice(pending[0].email.lastIndexOf("@") + 1),
-      )
+  const known = address || pending[0]?.email;
+  const domain = known
+    ? registrableDomain(known.slice(known.lastIndexOf("@") + 1))
     : null;
   const { settings } = await getAbuseSettings(db);
   await recordSignupEvent(db, {
-    event: "not-me",
+    event,
     domain,
     freemail: Boolean(domain) && settings.freemail.includes(domain),
     at: now,

@@ -283,6 +283,7 @@ import {
   holdAllStillOn,
   noteHoldAllAlerted,
 } from "./hold-all.js";
+import { purgeFeedbackEvents } from "./feedback.js";
 import {
   discardHeldGroup,
   heldAlertMail,
@@ -5366,6 +5367,7 @@ async function sendQueuedEmail(payload, job) {
       {
         scope: `transactional:${payload.messageId || job?.id}`,
         priority: "transactional",
+        mailKind: payload.kind,
       },
       () => sendQueuedEmail(payload, job),
     );
@@ -5607,6 +5609,7 @@ async function handleMaintenanceJob({ task }) {
     );
     await purgeSignupLog(sqlDb, new Date(Date.now() - privacy.signupLogMs));
     await purgeUsedBotChecks(sqlDb);
+    await purgeFeedbackEvents(sqlDb);
   } else if (task === "held-alert") {
     await sendHeldAlert();
     if (emailManager.status.ready) await sendHoldAllAlert();
