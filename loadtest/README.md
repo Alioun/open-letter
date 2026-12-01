@@ -19,7 +19,7 @@ The runner builds the production image, seeds 100,000 signers, and alternates fi
 The default workload lasts 60 seconds per run. It combines:
 
 - 1,000 equivalent polling tabs. Each tab polls `/api/stats` and `/api/signers` every ten seconds. Ten percent of ticks fetch the public document, its linked JavaScript and CSS, and public data.
-- One signature submission and one signer search per second.
+- One signature submission and one signer search per second. Each submission first fetches a proof-of-work challenge, as the form does, and then sends an answer the runner solved before traffic started. See [Sign-up protection](#sign-up-protection).
 - Five authenticated admin reads every five seconds, covering statistics, campaigns, email diagnostics, public totals, and the current publication.
 - Built-in statistics collection and a ten-recipient campaign sent during the workload.
 
@@ -28,13 +28,22 @@ These are HTTP clients. They do not execute the browser application or measure r
 A run passes only when:
 
 - Every response check passes, HTTP failures stay below 1%, and k6 drops no scheduled iterations.
-- Visitor p95 stays below 500 ms. Signature, search, and admin p95 stay below 1,000 ms.
+- Visitor p95 stays below 500 ms. Signature, search, and admin p95 stay below 1,000 ms. The signature p95 covers the submission alone, as in earlier runs. The challenge fetch before it has its own p95 with the same limit.
 - Every accepted signature exists in the encrypted database.
+- The sign-up guard holds no signature's mail, and the sign-up log has one `mailed` row per accepted signature.
 - Every successful eligible document request appears in analytics.
 - The campaign completes all ten deliveries. Mailpit's accepted-message count matches the signature and campaign counts, and the delivery records agree.
 - No email job remains pending or dead, and the app has no out-of-memory termination or restart.
 
 Signature HTTP latency ends when the app stores the record and queues its email. The runner continues checking mail after traffic stops, for up to four minutes. That additional time appears as queue-drain time. Mailpit acceptance verifies local SMTP delivery. It does not measure an external provider, spam filtering, or inbox arrival.
+
+### Sign-up protection
+
+Every signature runs through the bot check and the sign-up guard as in production: the proof-of-work verification, the one-use record, the fast-form time, the per-network, per-address and per-domain limits, the hold-all check and the sign-up log.
+
+- **Proof of work.** k6 cannot derive PBKDF2 keys fast enough to solve answers during the run. Before each run, `pow-answers.js` fetches one challenge per signature from the app, from the address that signature will use, and solves it at the cost the app issued. It runs in a container from the app image with no CPU quota, so the app's quota pays only for issuing and verifying. The 3-second pause before traffic keeps every answer older than the guard's fast-form time. `runs.json` records the cost and the solve time under `pow`. The app accepts an answer for 30 minutes, so the runner refuses a `HOLD` of 1,200 seconds or more, and checks before traffic that the first answer outlasts the workload.
+- **Client networks.** Each signature sends its own address in `X-Forwarded-For`, the header the app reads behind its proxy, so each counts once against the per-network limits, as each signer does in production.
+- **Domain limit.** Mailpit accepts only `@load.test`, so every signature mails one domain. Each run raises that domain's hourly limit to twice the run's signatures through the admin's abuse settings, as an admin would before a campaign. The guard still counts the domain's mail on every signature. Spreading addresses over many domains would not match production either: at one signature per second, the default freemail limit of 100 per hour would hold most of a real campaign's mail.
 
 The app opens at <http://127.0.0.1:3900> and Mailpit at <http://127.0.0.1:3901> during a run. Both ports bind only to loopback.
 
