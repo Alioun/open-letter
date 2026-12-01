@@ -20,6 +20,7 @@ import {
   handEntryPrivacy,
   newsletterConsentPrivacy,
   signupLogPrivacy,
+  deliveryFeedbackPrivacy,
 } from "../config/privacy-content.jsx";
 import { publicationFields } from "../server/publications.js";
 import { sanitizeRich } from "../server/rich-content.js";
@@ -136,10 +137,15 @@ const SIGNUP_LOG_PLACEHOLDERS = [
 ];
 
 // The default policy as the released version stored it: without the
-// paragraphs on blocked addresses, the admin log, entries made by hand and
-// the sign-up log, and with the earlier newsletter sentence.
+// paragraphs on blocked addresses, the admin log, entries made by hand, the
+// sign-up log and the provider's feedback, and with the earlier newsletter
+// sentence.
 function policyFromBefore(html) {
   const before = html
+    .replace(
+      `<p>${deliveryFeedbackPrivacy("{{signerRetentionYears}}")}</p>`,
+      "",
+    )
     .replace(`<p>${signupLogPrivacy(...SIGNUP_LOG_PLACEHOLDERS)}</p>`, "")
     .replace(`<p>${handEntryPrivacy()}</p>`, "")
     .replace(`<p>${adminLogPrivacy("{{adminLogDays}}")}</p>`, "")

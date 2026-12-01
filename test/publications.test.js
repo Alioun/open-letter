@@ -14,6 +14,7 @@ import {
   handEntryPrivacy,
   newsletterConsentPrivacy,
   signupLogPrivacy,
+  deliveryFeedbackPrivacy,
 } from "../config/privacy-content.jsx";
 import {
   validateLayout,
@@ -374,6 +375,7 @@ test("a policy the team wrote in English gains the new paragraphs in English and
       adminLogPrivacy("{{adminLogDays}}", "en"),
       handEntryPrivacy("en"),
       signupLogPrivacy(...SIGNUP_LOG_PLACEHOLDERS, "en"),
+      deliveryFeedbackPrivacy("{{signerRetentionYears}}", "en"),
       // What the example letter stores and shows of its optional fields.
       "With your signature we also store these optional details: Organisation and Role. If you agreed to your role and organisation being shown publicly, we show them next to your name. We publish how many signatures gave each entry in the fields “Organisation” and “Role”, separately from the names, only for signatures whose details are shown publicly.",
     ]
@@ -555,4 +557,44 @@ test("a policy from before the bot check gains its Turnstile paragraph after the
   expect(turnstile).toContain(
     `<a href="https://www.cloudflare.com/turnstile-privacy-policy/" rel="noopener">Cloudflare's Turnstile Privacy Addendum</a>`,
   );
+});
+
+test("a policy from before the providers' feedback gains its paragraph after the bot check's placeholder", () => {
+  const placeholder = "<p>{{botCheckProcessing}}</p>";
+  const feedback = `<p>${deliveryFeedbackPrivacy("{{signerRetentionYears}}")}</p>`;
+  const current = sanitizeRich(
+    initialDocument().locales[DEFAULT_LANG].copy["legal.privacyHtml"],
+  );
+  expect(current).toContain(`${placeholder}${feedback}`);
+  const published = current
+    .replace(feedback, "")
+    .replace("</h4>", "</h4><p>Unser Team arbeitet nach der DS-GVO.</p>");
+  const stored = initialDocument();
+  stored.locales[DEFAULT_LANG].copy["legal.privacyHtml"] = published;
+  const { record } = upgradeStoredDocument(initialDocument(), null);
+  const before = {
+    ...record,
+    steps: {
+      [DEFAULT_LANG]: [
+        "earlier-defaults",
+        "admin-disclosures",
+        "signup-log",
+        "bot-check",
+      ],
+    },
+  };
+
+  const first = upgradeStoredDocument(stored, before);
+  const html = first.document.locales[DEFAULT_LANG].copy["legal.privacyHtml"];
+  expect(html).toBe(
+    published.replace(placeholder, `${placeholder}${feedback}`),
+  );
+  const twice = upgradeStoredDocument(first.document, first.record).document;
+  expect(twice.locales[DEFAULT_LANG].copy["legal.privacyHtml"]).toBe(html);
+
+  const shown = renderPrivacy(configFromDocument(twice, DEFAULT_LANG));
+  expect(shown).toContain(
+    "Unser E-Mail-Dienst meldet uns, wenn eine E-Mail an eine Adresse dauerhaft nicht ankommt",
+  );
+  expect(shown).not.toContain("{{signerRetentionYears}}");
 });

@@ -33,6 +33,7 @@ import {
   FIELD_CLAUSES,
   adminLogPrivacy,
   blockedAddressPrivacy,
+  deliveryFeedbackPrivacy,
   disclosureLanguages,
   earlierCountSentences,
   earlierFieldClauses,
@@ -345,11 +346,34 @@ function withBotCheck(html, language) {
     : html + placeholder;
 }
 
+// The step "delivery-feedback": the paragraph on the mail provider's reports
+// of bounces and spam (server/feedback.js). It goes after the bot check's
+// placeholder, else after the sign-up log paragraph, or at the end when the
+// team rewrote both.
+function withDeliveryFeedback(html, language) {
+  const feedback = paragraph(
+    deliveryFeedbackPrivacy("{{signerRetentionYears}}", language),
+  );
+  if (html.includes(feedback)) return html;
+  const placeholder = "<p>{{botCheckProcessing}}</p>";
+  const log = paragraph(
+    signupLogPrivacy(
+      "{{signupLogDays}}",
+      "{{backupRetentionHours}}",
+      "{{heldSignupHours}}",
+      language,
+    ),
+  );
+  const after = [placeholder, log].find((p) => html.includes(p));
+  return after ? swap(html, after, after + feedback) : html + feedback;
+}
+
 // The steps that add paragraphs to a privacy policy, in the order they came.
 const POLICY_STEPS = {
   "admin-disclosures": withAdminDisclosures,
   "signup-log": withSignupLog,
   "bot-check": withBotCheck,
+  "delivery-feedback": withDeliveryFeedback,
 };
 
 // `html` with every policy step not yet `done`.

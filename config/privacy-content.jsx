@@ -65,6 +65,8 @@ const DISCLOSURES = {
       "Erstunterzeichner*innen, die nicht über das Formular unterschrieben haben, tragen wir mit ihrer Zustimmung von Hand ein, etwa nach einem Telefonat oder einer E-Mail. Dafür speichern wir nur den Namen, das Datum und einen Vermerk über die Zustimmung, Organisation und Funktion nur, wenn die Person sie angibt, aber keine E-Mail-Adresse; diese Einträge erhalten keine E-Mails. Rechtsgrundlage ist die Einwilligung der Person (Art. 6 Abs. 1 lit. a DS-GVO). Sie kann sie jederzeit mit einer Nachricht an uns widerrufen, dann löschen wir den Eintrag; sonst gilt dieselbe Speicherdauer wie für Unterschriften.",
     signupLog: (days, backupHours, heldHours) =>
       `Damit niemand über unser Formular massenhaft E-Mails an fremde Adressen auslöst, führen wir ein Protokoll der Unterschriften. Zu jeder Unterschrift hält es fest, wann sie kam, wie unsere Prüfung ausging, die Domain der E-Mail-Adresse und Prüfwerte der IP-Adresse, ihres Netzbereichs und der Browser-Kennung. Die Prüfwerte berechnen wir mit einem geheimen Schlüssel. Aus ihnen lassen sich IP-Adresse und Browser nicht ablesen. Name und E-Mail-Adresse stehen nicht in diesem Protokoll. Die Einträge löschen wir nach ${days} Tagen, aus Sicherungskopien spätestens ${backupHours} Stunden später. Jede Bestätigungs-E-Mail enthält den Link „Nicht ich“. Meldet jemand darüber „Nicht ich“, löschen wir die unbestätigte Unterschrift und sperren die Adresse, wie bei entfernten Unterschriften. Das Protokoll hält dazu nur die Zeit und die Domain fest. Kommen in kurzer Zeit auffällig viele Unterschriften mit Adressen derselben Domain oder großer E-Mail-Anbieter, halten wir ihre Bestätigungs-E-Mails zurück, bis unser Team sie prüft. Melden mehrere Empfänger innerhalb einer Stunde „Nicht ich“, halten wir alle neuen Bestätigungs-E-Mails zurück. Ist eine zurückgehaltene Unterschrift nach ${heldHours} Stunden nicht bestätigt, löschen wir sie. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DS-GVO (berechtigtes Interesse daran, Missbrauch des Formulars abzuwehren).`,
+    deliveryFeedback: (years) =>
+      `Unser E-Mail-Dienst meldet uns, wenn eine E-Mail an eine Adresse dauerhaft nicht ankommt oder wenn jemand sie als Spam markiert. Die Meldung nennt die Adresse. An eine solche Adresse senden wir danach keine E-Mails mehr, wir löschen eine unbestätigte Unterschrift und beenden ein Newsletter-Abo. Eine bestätigte Unterschrift bleibt. Dafür speichern wir nur einen Prüfwert, den wir wie bei gesperrten Adressen mit einem geheimen Schlüssel aus der Adresse berechnen, und löschen ihn nach ${years} Jahren. Markiert jemand eine Bestätigungs-E-Mail als Spam, behandeln wir das wie „Nicht ich“. Die Meldungen selbst speichern wir ohne Adresse und löschen sie nach 30 Tagen. Meldet unser E-Mail-Dienst keinen Spam, zählen wir stattdessen Abmeldungen über die Abmeldefunktion des E-Mail-Programms, ebenfalls ohne Adresse. Melden viele Empfänger Spam oder kommen viele E-Mails einer Kampagne nicht an, pausieren wir den Kampagnenversand. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DS-GVO (berechtigtes Interesse daran, keine unerwünschten oder unzustellbaren E-Mails zu senden).`,
     // What the block paragraph said of the checksum before, and says now.
     blockedAddressBefore:
       "speichern wir danach nur eine verschlüsselte Prüfsumme der Adresse, nicht die Adresse selbst.",
@@ -87,6 +89,8 @@ const DISCLOSURES = {
       "First signers who did not sign through the form are added by us by hand, with their consent, for example after a phone call or an email. For this we store only the name, the date and a note about the consent, the organisation and function only if the person gives them, and no email address; these entries receive no emails. The legal basis is the consent of the person (Art. 6(1)(a) GDPR). They can withdraw it at any time with a message to us, and we then delete the entry; otherwise the same storage period applies as for signatures.",
     signupLog: (days, backupHours, heldHours) =>
       `So that nobody can use our form to send emails in bulk to other people's addresses, we keep a log of sign-ups. For each sign-up it records when it came, how our check turned out, the domain of the email address, and fingerprints of the IP address, of its network and of the browser identifier. We compute the fingerprints with a secret key. The IP address and the browser cannot be read from them. Names and email addresses are not in this log. We delete the entries after ${days} days, and from backups at most ${backupHours} hours later. Every confirmation email contains the link "Not me". When someone reports "Not me" through it, we delete the unconfirmed signature and block the address, as we do for removed signatures. The log then records only the time and the domain. When unusually many sign-ups with addresses of one domain or of large email providers arrive in a short time, we hold back their confirmation emails until our team has checked them. When several recipients report "Not me" within an hour, we hold back all new confirmation emails. If a held sign-up is not confirmed after ${heldHours} hours, we delete it. The legal basis is Art. 6(1)(f) GDPR (legitimate interest in preventing misuse of the form).`,
+    deliveryFeedback: (years) =>
+      `Our email service tells us when an email to an address cannot be delivered for good, or when someone marks it as spam. The report names the address. We then send no more emails to that address, delete an unconfirmed signature and end a newsletter subscription. A confirmed signature stays. For this we keep only a value computed from the address with a secret key, as for blocked addresses, and delete it after ${years} years. When someone marks a confirmation email as spam, we treat it as a "Not me" report. We keep the reports themselves without the address and delete them after 30 days. Where our email service reports no spam, we count unsubscribes through the email program's unsubscribe button instead, also without the address. When many recipients report spam, or many emails of a campaign cannot be delivered, we pause sending campaigns. The legal basis is Art. 6(1)(f) GDPR (legitimate interest in not sending unwanted or undeliverable emails).`,
     // No English default was ever shipped, so there is no old sentence to
     // recognise.
     newsletterConsent: {
@@ -108,6 +112,13 @@ export const handEntryPrivacy = (lang = "de") => DISCLOSURES[lang].handEntry;
 
 export const signupLogPrivacy = (days, backupHours, heldHours, lang = "de") =>
   DISCLOSURES[lang].signupLog(days, backupHours, heldHours);
+
+// What the mail provider's reports of bounces and spam lead to
+// (server/feedback.js). 30 days is FEEDBACK_RETENTION_MS there. The text
+// avoids the words POLICY_MARKS in server/stored-copy.js take for the block
+// paragraph.
+export const deliveryFeedbackPrivacy = (years, lang = "de") =>
+  DISCLOSURES[lang].deliveryFeedback(years);
 
 export const newsletterConsentPrivacy = (lang = "de") =>
   DISCLOSURES[lang].newsletterConsent;
@@ -394,6 +405,7 @@ export function DefaultPrivacyBody({ config: cfg }) {
         )}
       </p>
       <p>{"{{botCheckProcessing}}"}</p>
+      <p>{deliveryFeedbackPrivacy(privacy.signerRetentionYears)}</p>
       <p>
         Wenn du zustimmst, dass dein Name öffentlich angezeigt wird, erscheinen
         dein Name
