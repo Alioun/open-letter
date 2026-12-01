@@ -49,7 +49,9 @@ export async function initJobs() {
   console.log(`[jobs] Honker extension loaded (${EXT})`);
 }
 
-// honker_enqueue(queue, payload, delay, runAt, priority, maxAttempts, expires)
+// honker_enqueue(queue, payload, runAt, delay, priority, maxAttempts, expires).
+// `runAt` is a Unix time in seconds, `delay` seconds from now. `expires` counts
+// from when the job is enqueued, not from when it runs.
 export async function enqueue(
   queue,
   payload,
@@ -67,8 +69,8 @@ export async function enqueue(
     .get(
       queue,
       JSON.stringify(payload),
-      delay,
       runAt,
+      delay,
       priority,
       maxAttempts,
       expires,

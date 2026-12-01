@@ -35,6 +35,20 @@ describe.skipIf(!hasExt)("Honker durable jobs", () => {
   beforeEach(resetDb);
   afterEach(() => stopWorker());
 
+  test("a job runs at the time it is given, or after the delay it is given", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const at = await enqueue("timing", {}, { runAt: now + 7200 });
+    const later = await enqueue("timing", {}, { delay: 600 });
+    const runsIn = async (id) =>
+      (
+        await db
+          .query("SELECT run_at - unixepoch() AS s FROM _honker_live WHERE id=?")
+          .get(id)
+      ).s;
+    expect(Math.abs((await runsIn(at)) - 7200)).toBeLessThanOrEqual(2);
+    expect(Math.abs((await runsIn(later)) - 600)).toBeLessThanOrEqual(2);
+  });
+
   test("enqueue -> worker claims -> handler runs -> ack", async () => {
     const seen = [];
     await enqueue("emails", { to: "a@b.c" });
