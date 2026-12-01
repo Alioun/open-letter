@@ -1262,6 +1262,213 @@ input[type="file"]::file-selector-button {
   line-height: 1.6;
 }
 
+/* ---------- Zurückgehaltene Anmeldungen ---------- */
+.held-lead {
+  max-width: 68ch;
+  margin: 0 0 16px;
+}
+.held-results {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--success-line);
+  border-radius: var(--radius);
+  background: var(--success-tint);
+  color: var(--success);
+  font-size: var(--text-small);
+  line-height: 1.5;
+  list-style: none;
+}
+.held-split {
+  display: grid;
+  grid-template-columns: minmax(200px, 240px) minmax(0, 1fr);
+  gap: 28px;
+}
+.held-groups {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  margin: 0;
+  padding: 0 20px 0 0;
+  border-right: 1px solid var(--line);
+  list-style: none;
+}
+.held-groups button {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  min-height: var(--control-small);
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.held-groups button:hover {
+  background: var(--surface-tint);
+}
+.held-groups button[aria-current="true"] {
+  border-color: var(--warning-line);
+  background: var(--warning-tint);
+  font-weight: 600;
+}
+.held-group-count {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.held-groups .is-expiring .held-group-count {
+  color: var(--warning);
+  font-weight: 700;
+}
+.held-detail {
+  min-width: 0;
+}
+.held-detail > p {
+  max-width: 68ch;
+  margin: 0 0 8px;
+  line-height: 1.6;
+}
+.held-detail-title {
+  margin: 0 0 6px;
+  font-size: var(--text-sub);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.held-hours {
+  margin: 16px 0 0;
+}
+.held-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 72px;
+  padding-bottom: 1px;
+  border-bottom: 1px solid var(--line-strong);
+}
+.held-bars > span {
+  flex: 1 1 0;
+  max-width: 28px;
+  border-radius: 2px 2px 0 0;
+  background: var(--line);
+}
+.held-bars > span.is-on {
+  background: var(--warning);
+}
+.held-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: var(--text-caps);
+  font-variant-numeric: tabular-nums;
+}
+.held-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 28px;
+  margin: 20px 0;
+}
+.held-facts dt {
+  color: var(--muted);
+  font-size: var(--text-caps);
+  font-weight: 600;
+}
+.held-facts dd {
+  margin: 2px 0 0;
+  font-size: var(--text-small);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.held-facts .is-warning dt,
+.held-facts .is-warning dd {
+  color: var(--warning);
+}
+.held-facts .is-warning dd {
+  font-weight: 600;
+}
+.held-facts-wide {
+  grid-column: 1 / -1;
+}
+.held-detail > .held-names {
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+}
+.held-names strong {
+  color: var(--ink);
+}
+.held-verdict {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+.held-empty {
+  margin: 0;
+  padding: 12px 0;
+  color: var(--muted);
+}
+.held-log td:nth-child(4) {
+  font-variant-numeric: tabular-nums;
+}
+.abuse-limits {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 4px 24px;
+}
+.abuse-limits > .field {
+  align-content: start;
+}
+.abuse-limits input {
+  max-width: 140px;
+}
+.abuse-alert-to input {
+  max-width: 420px;
+}
+.abuse-preview h3 {
+  margin: 8px 0 8px;
+  font-size: var(--text-body);
+  font-weight: 700;
+}
+.abuse-mail {
+  max-width: 68ch;
+  margin-bottom: 20px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-tint);
+  font-size: var(--text-small);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.abuse-mail p {
+  margin: 0 0 8px;
+}
+.abuse-mail p:last-child {
+  margin-bottom: 0;
+}
+@media (max-width: 750px) {
+  .held-split {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .held-groups {
+    padding: 0 0 16px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .held-facts {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ---------- Versand ---------- */
 .admin-campaigns {
   display: grid;

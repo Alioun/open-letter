@@ -20,6 +20,7 @@ export function adminAreas() {
 }
 
 export const SETTINGS_SECTIONS = [
+  ["settings-abuse-heading", "Missbrauchsschutz"],
   ["settings-email-heading", "E-Mail"],
   ["settings-newsletter-email-heading", "Newsletter-Versand"],
   ["statistics-heading", "Statistik"],

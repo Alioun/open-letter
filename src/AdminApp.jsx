@@ -14,6 +14,13 @@ import EmailSetup from "./EmailSetup.jsx";
 import EmailFailure from "./EmailFailure.jsx";
 import AdminOverview from "./AdminOverview.jsx";
 import DeliveryBanner, { deliveryProblems } from "./DeliveryBanner.jsx";
+import {
+  HeldBanner,
+  HeldReview,
+  SignupLog,
+  isHeldQueue,
+} from "./HeldQueue.jsx";
+import AbuseSettings from "./AbuseSettings.jsx";
 import AdminStatistics from "./AdminStatistics.jsx";
 import CampaignTestLanguage from "./CampaignTestLanguage.jsx";
 import CampaignMessageFields from "./CampaignMessageFields.jsx";
@@ -268,6 +275,7 @@ export default function AdminApp() {
   const [newsletterEmailDirty, setNewsletterEmailDirty] = useState(false);
   const emailDirty = mainEmailDirty || newsletterEmailDirty;
   const [statisticsDirty, setStatisticsDirty] = useState(false);
+  const [abuseDirty, setAbuseDirty] = useState(false);
   const [templates, setTemplates] = useState([]);
   const [stats, setStats] = useState(null);
   const newCampaignDraft = () => {
@@ -355,7 +363,8 @@ export default function AdminApp() {
   });
   const milestoneForm = useMilestoneForm(api);
   const zoomDirty = meetingForm.dirty;
-  const settingsDirty = emailDirty || statisticsDirty || milestoneForm.dirty;
+  const settingsDirty =
+    emailDirty || statisticsDirty || abuseDirty || milestoneForm.dirty;
   // `fromHistory`: the browser has already moved to `next` (back/forward or a
   // typed hash); staying put then means putting the current area back.
   async function navigate(next, { fromHistory = false, hash } = {}) {
@@ -403,6 +412,27 @@ export default function AdminApp() {
       heading.scrollIntoView({ block: "start" });
       heading.focus({ preventScroll: true });
     } else navigate("settings", { hash: "settings-email-heading" });
+  }
+  const heldQueue = useAdminRead(
+    api,
+    "/api/admin/held",
+    Boolean(token),
+    isHeldQueue,
+  );
+  const reloadHeld = heldQueue.reload;
+  useEffect(() => {
+    if (token) reloadHeld();
+  }, [token, tab, reloadHeld]);
+  async function openHeldReview() {
+    await navigate("overview");
+    // Two frames: the overview renders, then the area's own focus moves.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const heading = document.getElementById("held-review-heading");
+        heading?.scrollIntoView({ block: "start" });
+        heading?.focus({ preventScroll: true });
+      }),
+    );
   }
   const navigateRef = useRef(navigate);
   navigateRef.current = navigate;
@@ -1744,10 +1774,16 @@ export default function AdminApp() {
         status={emailStatus}
         onOpen={openEmailSettings}
       />
+      <HeldBanner queue={heldQueue.data} onOpen={openHeldReview} />
 
       {tab === "overview" && (
         <section className="section">
           <div className="section-inner">
+            <HeldReview
+              api={api}
+              queue={heldQueue}
+              askConfirmation={askConfirmation}
+            />
             <AdminOverview
               api={api}
               stats={stats}
@@ -1757,6 +1793,7 @@ export default function AdminApp() {
               navigate={navigate}
               openEmailSettings={openEmailSettings}
             />
+            <SignupLog api={api} version={heldQueue.data} />
           </div>
         </section>
       )}
@@ -3105,6 +3142,7 @@ export default function AdminApp() {
                 </a>
               ))}
             </nav>
+            <AbuseSettings api={api} onDirtyChange={setAbuseDirty} />
             <EmailSetup
               api={api}
               onDirty={setMainEmailDirty}

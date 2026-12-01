@@ -85,6 +85,18 @@ function unmailedTile(lost) {
   };
 }
 
+// Held sign-ups nobody released or deleted before they ran out.
+function expiredHeldTile(expired) {
+  if (!expired) return { value: "–" };
+  return {
+    value: number(expired.count),
+    detail: expired.count
+      ? `In den letzten ${expired.days} Tagen. Niemand hat über ihre Gruppe entschieden, die Bestätigungsmail ging nie raus.`
+      : `Keine in den letzten ${expired.days} Tagen`,
+    tone: expired.count ? "warning" : undefined,
+  };
+}
+
 function backupTile(read) {
   const backup = read.data;
   if (!backup)
@@ -141,6 +153,7 @@ export default function AdminOverview({
   const pending = activity.data?.pending;
   const expiring = activity.data?.pendingExpiringSoon;
   const unmailed = unmailedTile(activity.data?.expiredUnmailed);
+  const expiredHeld = expiredHeldTile(activity.data?.expiredHeld);
   return (
     <div className="admin-card overview">
       <div className="admin-card-header">
@@ -190,6 +203,12 @@ export default function AdminOverview({
           tone={unmailed.tone}
           action={unmailed.tone ? "E-Mail-Versand prüfen" : null}
           onAction={openEmailSettings}
+        />
+        <Tile
+          label="Zurückgehalten und verfallen"
+          value={expiredHeld.value}
+          detail={expiredHeld.detail}
+          tone={expiredHeld.tone}
         />
         <Tile
           label="Newsletter-Empfänger"
