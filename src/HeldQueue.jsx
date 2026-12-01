@@ -64,7 +64,8 @@ function HoldAllBanner({ queue, api, onOpen, onEnded }) {
         <p role="status">
           <strong>Alle neuen Bestätigungsmails werden angehalten.</strong>{" "}
           {count(holdAll.events, "Empfänger hat", "Empfänger haben")} innerhalb
-          einer Stunde „Nicht ich“ gemeldet. Vermutlich trägt jemand fremde
+          einer Stunde „Nicht ich“ gemeldet oder eine Bestätigungsmail als Spam
+          markiert. Vermutlich trägt jemand fremde
           Adressen ein. Der Stopp endet von selbst am {dayClock(holdAll.endsAt)}
           , 24 Stunden nach der letzten Meldung.
           {queue.total > 0 &&

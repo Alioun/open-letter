@@ -439,7 +439,7 @@ export function heldAlertMail(queue, reviewUrl) {
         ? `${count(queue.expiringSoon, "Anmeldung läuft", "Anmeldungen laufen")} in den nächsten 12 Stunden ab. Entscheidest du bis dahin nicht, werden sie gelöscht.`
         : "In den nächsten 12 Stunden läuft keine Anmeldung ab.",
       queue.holdAll &&
-        "Alle neuen Bestätigungsmails werden angehalten, weil Empfänger „Nicht ich“ gemeldet haben.",
+        "Alle neuen Bestätigungsmails werden angehalten, weil Empfänger „Nicht ich“ gemeldet oder Bestätigungsmails als Spam markiert haben.",
       `Prüfen und entscheiden: ${reviewUrl}`,
       "Diese Mail kommt jede Stunde, solange Bestätigungsmails zurückgehalten werden.",
     ].filter(Boolean),

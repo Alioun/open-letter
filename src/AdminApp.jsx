@@ -39,6 +39,7 @@ import FirstSigners from "./FirstSigners.jsx";
 import AdminLog from "./AdminLog.jsx";
 import SessionSettings from "./SessionSettings.jsx";
 import MeetingDeliveryReview from "./MeetingDeliveryReview.jsx";
+import CampaignPauseBanner from "./CampaignPauseBanner.jsx";
 import MeetingSettings from "./MeetingSettings.jsx";
 import { useMeetingForm } from "./meeting-form.js";
 import MilestoneSettings from "./MilestoneSettings.jsx";
@@ -1779,6 +1780,13 @@ export default function AdminApp() {
         api={api}
         onOpen={openHeldReview}
         onEnded={reloadHeld}
+      />
+      <CampaignPauseBanner
+        pause={emailStatus?.campaignPause}
+        api={api}
+        onEnded={() =>
+          window.dispatchEvent(new Event("email-configuration-changed"))
+        }
       />
 
       {tab === "overview" && (

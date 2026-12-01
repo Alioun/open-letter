@@ -1,4 +1,5 @@
-// Hold-all: while recipients report that they never signed, the sign-up
+// Hold-all: while recipients report that they never signed, by "Nicht ich"
+// or by marking the confirmation mail as spam, the sign-up
 // guard holds every new confirmation mail in the group "hold-all"
 // (server/signup-guard.js). It starts once the events in HOLD_ALL_EVENTS
 // reach the "Nicht ich" alert limit (notMePerHour) within a rolling hour,
@@ -142,7 +143,7 @@ export function holdAllAlertMail(holdAll, reviewUrl) {
   return {
     subject: "Alle Bestätigungsmails angehalten",
     paragraphs: [
-      `${holdAll.events.toLocaleString("de-DE")} Empfänger haben innerhalb einer Stunde „Nicht ich“ gemeldet. Deshalb hält der Server seit ${time(holdAll.since)} Uhr jede neue Bestätigungsmail zurück.`,
+      `${holdAll.events.toLocaleString("de-DE")} Empfänger haben innerhalb einer Stunde „Nicht ich“ gemeldet oder eine Bestätigungsmail als Spam markiert. Deshalb hält der Server seit ${time(holdAll.since)} Uhr jede neue Bestätigungsmail zurück.`,
       `Der Stopp endet von selbst 24 Stunden nach der letzten Meldung, frühestens am ${time(holdAll.endsAt)} Uhr. Du kannst ihn im Admin auch früher beenden. Zurückgehaltene Mails bleiben liegen, bis du sie freigibst oder löschst.`,
       `Prüfen und entscheiden: ${reviewUrl}`,
     ],

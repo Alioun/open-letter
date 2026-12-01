@@ -245,6 +245,89 @@ export function DeliveryProblems({
   );
 }
 
+const when = (value) =>
+  new Date(value).toLocaleString("de-DE", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+// The steps of the webhook setup (server/webhook-setup.js) a failure names.
+const WEBHOOK_STEPS = {
+  "resend-webhook": "Webhook bei Resend anlegen",
+  "sns-info": "Topics and Events abfragen",
+  "activate-sns": "Topics and Events einschalten",
+  "sns-credentials": "Zugang für Topics and Events anlegen",
+  "create-topic": "Topic anlegen",
+  subscribe: "Endpunkt abonnieren",
+  domains: "Absenderdomain bei TEM finden",
+  "tem-webhook": "Webhook bei TEM anlegen",
+  network: "Verbindung zum Anbieter",
+};
+
+// What the active profile's provider reports back: hard bounces and spam
+// complaints through its webhook (server/feedback.js), and the button that
+// registers the webhook again.
+function ProviderFeedback({ state, disabled, onAction, feedback }) {
+  const provider = state.active?.provider;
+  if (!provider) return null;
+  const name = SERVICES[provider]?.name;
+  const { webhook, failure, complaints } = state.feedback || {};
+  return (
+    <section
+      className="email-provider-feedback"
+      aria-labelledby={`${state.kind || "main"}-feedback-heading`}
+    >
+      <h3 id={`${state.kind || "main"}-feedback-heading`}>
+        Rückmeldungen des Anbieters
+      </h3>
+      {name ? (
+        <p>
+          {webhook
+            ? `${name} meldet unzustellbare Adressen${complaints ? " und Spam-Beschwerden" : ""} an den Server, eingerichtet am ${when(webhook.registeredAt)}. `
+            : `${name} meldet noch nichts an den Server. `}
+          {webhook?.provider === "scaleway" &&
+            !webhook.confirmedAt &&
+            "Scaleway hat das Abo noch nicht bestätigt. "}
+          {webhook &&
+            (webhook.lastEventAt
+              ? `Letzte Meldung: ${when(webhook.lastEventAt)}.`
+              : "Bisher kam keine Meldung.")}
+        </p>
+      ) : (
+        <p>
+          Ein SMTP-Server meldet unzustellbare Adressen nur per Mail an den
+          Absender. Der Server erfährt davon nichts.
+        </p>
+      )}
+      {!complaints && (
+        <p>
+          {name || "Dieser Anbieter"} meldet keine Spam-Beschwerden. Deshalb
+          zählt jeder Klick auf „Abbestellen“ im Mailprogramm als Beschwerde.
+        </p>
+      )}
+      {failure && (
+        <Notice tone="error" title="Rückmeldungen nicht eingerichtet">
+          Der Schritt „{WEBHOOK_STEPS[failure.step] || failure.step}“ ist am{" "}
+          {when(failure.at)} fehlgeschlagen
+          {failure.status ? ` (${failure.status})` : ""}. Prüfe den
+          API-Schlüssel und richte die Rückmeldungen erneut ein.
+        </Notice>
+      )}
+      {name && (
+        <Button
+          className="admin-button admin-button--small"
+          disabled={disabled}
+          onClick={() => onAction("webhook")}
+        >
+          {webhook
+            ? "Rückmeldungen neu einrichten"
+            : "Rückmeldungen einrichten"}
+        </Button>
+      )}
+      {feedback(["webhook"])}
+    </section>
+  );
+}
+
 export default function EmailSetup({
   api,
   onDirty,
@@ -374,6 +457,7 @@ export default function EmailSetup({
       reconcile: "Versand abgleichen",
       "reconcile-all": "Unklare Nachrichten abgleichen",
       "requeue-failed": "Nicht angekommene E-Mails noch einmal senden",
+      webhook: "Rückmeldungen einrichten",
     }[action];
     setStatus("");
     setActionResult({ key, message: `${label}: Bitte warten…` });
@@ -1068,6 +1152,12 @@ export default function EmailSetup({
       ) : (
         steps
       )}
+      <ProviderFeedback
+        state={{ ...state, kind }}
+        disabled={actionsBlocked}
+        onAction={action}
+        feedback={feedback}
+      />
       <p className="admin-muted">
         Letzter erfolgreicher Versand: {lastSuccess}
         {main && (
