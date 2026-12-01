@@ -22,6 +22,8 @@ export const SIGNUP_EVENTS = {
   blocked: "Verworfen: Adresse gesperrt",
   "not-me": "„Nicht ich“ gemeldet",
   released: "Zurückgehaltene E-Mail freigegeben",
+  // A released mail went out. The limits for new sign-ups do not count it.
+  "release-sent": "Freigegebene E-Mail gesendet",
   discarded: "Zurückgehaltene Anmeldung gelöscht",
   expired: "Zurückgehaltene Anmeldung abgelaufen",
 };

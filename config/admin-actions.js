@@ -42,6 +42,8 @@ export const ADMIN_ACTIONS = {
   "settings.email": "E-Mail-Einstellungen geändert",
   "settings.abuse": "Schutz vor Missbrauch geändert",
   "settings.newsletter-email": "Newsletter-Versand geändert",
+  "held.release": "Zurückgehaltene Bestätigungsmails freigegeben",
+  "held.discard": "Zurückgehaltene Anmeldungen gelöscht",
   "email.reconcile": "Unklare Zustellungen abgeschlossen",
   "email.requeue-failed": "Fehlgeschlagene E-Mails erneut eingereiht",
   "session.logout-everywhere": "Alle Sitzungen beendet",

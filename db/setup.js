@@ -37,6 +37,7 @@ const ADDED_COLUMNS = [
   ["signers", "held_group", "TEXT"],
   ["signers", "held_at", "TEXT"],
   ["signers", "last_signup_mail_at", "TEXT"],
+  ["signers", "release_planned_at", "TEXT"],
   ["signers", "admin_consent_at", "TEXT"],
   ["signers", "admin_consent_note", "TEXT"],
   [
@@ -62,6 +63,12 @@ const ADDED_INDEXES = [
      ON signers (invite_code) WHERE invite_code IS NOT NULL`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_signers_invite_stats
      ON signers (invite_stats_hash) WHERE invite_stats_hash IS NOT NULL`,
+  // The held queue reads held sign-ups by group (server/held-queue.js).
+  `CREATE INDEX IF NOT EXISTS idx_signers_held
+     ON signers (held_group, held_at) WHERE held_at IS NOT NULL`,
+  // Release paces mails after the released mails still waiting.
+  `CREATE INDEX IF NOT EXISTS idx_signers_release_planned
+     ON signers (release_planned_at) WHERE release_planned_at IS NOT NULL`,
 ];
 
 // Default transactional templates seeded from the active letter config, plus

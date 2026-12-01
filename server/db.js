@@ -58,6 +58,8 @@ import cfg from "../config/letter.config.js";
 import { normalizeLang } from "../config/i18n.js";
 import { resolvePrivacy } from "../config/privacy.js";
 import { SELECTION_LIMIT } from "../config/selection.js";
+import { recordSignupEvent } from "../db/signup-log.js";
+import { getAbuseSettings, registrableDomain } from "./abuse-settings.js";
 
 export { MAILING_LEASE_MS, MAX_MAILING_ATTEMPTS };
 export const meetingRepository = createMeetingRepository(db);
@@ -970,7 +972,8 @@ export async function insertSigner({
 // What the sign-up guard needs to know about an address before it decides
 // (server/signup-guard.js). `unconfirmed` is any sign-up not yet confirmed,
 // run out or not; `pending` one that has not run out; `held` a pending one's
-// hold, if a limit held its mail; `wasHeld` whether a limit ever held it.
+// hold, if a limit held its mail; `wasHeld` whether a limit held it and the
+// team has not released it (server/held-queue.js).
 export async function getSignupState(email) {
   const row = await db
     .query(
@@ -3087,7 +3090,9 @@ export async function getExpiredUnmailedSignups(now = new Date()) {
 // rows (verified = 1, token cleared) are never touched. Returns the number
 // deleted.
 // This is the only place an unconfirmed sign-up ends without the person or the
-// team asking for it, so it is where the lost ones are counted.
+// team asking for it, so it is where the lost ones are counted. A held one
+// nobody released is logged as `expired` in the sign-up log and counted
+// there, apart from the ones whose mail never went out for other reasons.
 export async function deleteExpiredUnverifiedSigners(now = new Date()) {
   return db.transaction(
     async () => {
@@ -3096,12 +3101,31 @@ export async function deleteExpiredUnverifiedSigners(now = new Date()) {
       // about that.
       const expired = await db
         .query(
-          `SELECT token_expires_at IS NULL AS unmailed FROM signers
+          `SELECT token_expires_at IS NULL AS unmailed, email, held_reason
+           FROM signers
            WHERE verified = 0 AND ${signupEndsAt()} < ?`,
         )
         .all(iso(now));
       if (!expired.length) return 0;
-      const unmailed = expired.filter((signup) => signup.unmailed).length;
+      const held = expired.filter((signup) => signup.held_reason);
+      const unmailed = expired.filter(
+        (signup) => signup.unmailed && !signup.held_reason,
+      ).length;
+      if (held.length) {
+        const { settings } = await getAbuseSettings(db);
+        for (const signup of held) {
+          const domain = registrableDomain(
+            signup.email.slice(signup.email.lastIndexOf("@") + 1),
+          );
+          await recordSignupEvent(db, {
+            event: "expired",
+            reason: signup.held_reason,
+            domain,
+            freemail: settings.freemail.includes(domain),
+            at: now,
+          });
+        }
+      }
       await db
         .query(
           // Only ever removes unverified rows, which no public read counts, so it

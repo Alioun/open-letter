@@ -45,8 +45,12 @@ CREATE TABLE IF NOT EXISTS signers (
   held_group                    TEXT,
   held_at                       TEXT,
   -- When the last confirmation or "already signed" mail for this address was
-  -- queued or released, for the limit of mails per address and day.
+  -- queued, for the limit of mails per address and day. A released mail
+  -- counts from its planned send time until it goes out, then from then.
   last_signup_mail_at           TEXT,
+  -- A released mail that has not gone out: its planned send time. Release
+  -- paces new mails after these (server/held-queue.js).
+  release_planned_at            TEXT,
   deletion_token                TEXT UNIQUE,
   deletion_token_expires_at     TEXT,
   unsubscribe_token             TEXT UNIQUE,
@@ -248,6 +252,15 @@ CREATE TABLE IF NOT EXISTS signup_log (
 CREATE INDEX IF NOT EXISTS idx_signup_log_domain ON signup_log (domain, at);
 CREATE INDEX IF NOT EXISTS idx_signup_log_event ON signup_log (event, at);
 CREATE INDEX IF NOT EXISTS idx_signup_log_at ON signup_log (at);
+
+-- When the last released mail to each recipient domain went out, claimed
+-- before it is sent and moved to when the mail service took it. Released
+-- mails to one domain go out RELEASE_GAP_MS apart (server/held-queue.js).
+-- Rows older than an hour are deleted.
+CREATE TABLE IF NOT EXISTS release_pacing (
+  domain   TEXT PRIMARY KEY,
+  sent_at  TEXT NOT NULL
+);
 
 -- Pending "delete my data" requests from the privacy-policy form. Keyed by
 -- email, not by signer, so an address that only registered for the Treffen can

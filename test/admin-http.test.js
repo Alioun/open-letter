@@ -428,7 +428,7 @@ describe("admin routes on a working server", () => {
     const read = (query = "") =>
       server.request(`/api/admin/overview${query}`, { token });
     const since = encodeURIComponent(hours(-6));
-    const { expiredUnmailed, ...activity } = await (
+    const { expiredUnmailed, expiredHeld, ...activity } = await (
       await read(`?since=${since}`)
     ).json();
     expect(activity).toEqual({
@@ -436,6 +436,7 @@ describe("admin routes on a working server", () => {
       pending: 2,
       pendingExpiringSoon: 1,
     });
+    expect(expiredHeld).toEqual({ count: 0, days: 7 });
     // The five-minute cleanup may have taken "Abgelaufen" by now: no mail ever
     // went to it, so it then counts as lost.
     expect(expiredUnmailed.days).toBe(30);

@@ -1,4 +1,5 @@
 import { ADMIN_ACTIONS, SIGNER_EDIT_FIELDS } from "../config/admin-actions.js";
+import { heldGroupLabel } from "../config/held-groups.js";
 import { DEFAULT_LANG } from "../config/letter.config.js";
 import { copyLabel } from "./publishing/copy-labels.js";
 
@@ -75,6 +76,8 @@ export function changeLines(detail) {
         ? `Zustimmung liegt vor: ${detail.consentNote}`
         : "Zustimmung liegt vor",
     );
+  if (typeof detail?.group === "string")
+    lines.push(`Gruppe: ${heldGroupLabel(detail.group)}`);
   return lines;
 }
 

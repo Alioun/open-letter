@@ -26,7 +26,9 @@ export function signupLogHash(value) {
     .slice(0, 16);
 }
 
-// `address` and `prefix` come from ipNetworks (server/client-ip.js).
+// `address` and `prefix` come from ipNetworks (server/client-ip.js). With
+// `once`, a row of the same event, domain and time already there means this
+// one is recorded: a replayed job records its mail again.
 export async function recordSignupEvent(
   db,
   {
@@ -38,6 +40,7 @@ export async function recordSignupEvent(
     prefix = null,
     userAgent = null,
     at = new Date(),
+    once = false,
   },
 ) {
   if (!(event in SIGNUP_EVENTS))
@@ -46,7 +49,10 @@ export async function recordSignupEvent(
     .query(
       `INSERT INTO signup_log /* public-neutral */
          (at, event, reason, domain, freemail, ip_hash, net_hash, ua_hash)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8
+       WHERE NOT ?9 OR NOT EXISTS (
+         SELECT 1 FROM signup_log
+         WHERE event = ?2 AND domain IS ?4 AND at = ?1)`,
     )
     .run(
       at.toISOString(),
@@ -57,6 +63,7 @@ export async function recordSignupEvent(
       signupLogHash(address),
       signupLogHash(prefix),
       signupLogHash(userAgent),
+      once ? 1 : 0,
     );
 }
 
@@ -72,6 +79,31 @@ export async function countMailedSince(db, since, { domain, freemail }) {
     )
     .get(value, ...MAILED_EVENTS, since.toISOString());
   return row.n;
+}
+
+// How often `event` was logged since `since`.
+export async function countSignupEvents(db, event, since) {
+  const row = await db
+    .query(`SELECT COUNT(*) AS n FROM signup_log WHERE event = ? AND at > ?`)
+    .get(event, since.toISOString());
+  return row.n;
+}
+
+// Newest first, as the admin reads it. `network` and `agent` are the first
+// four characters of the network's and the user agent's hash: enough to see
+// rows from the same source, too short to look one up.
+export async function listSignupLog(db, { limit = 50, offset = 0 } = {}) {
+  const { total } = await db
+    .query(`SELECT COUNT(*) AS total FROM signup_log`)
+    .get();
+  const rows = await db
+    .query(
+      `SELECT id, at, event, reason, domain,
+              substr(net_hash, 1, 4) AS network, substr(ua_hash, 1, 4) AS agent
+       FROM signup_log ORDER BY at DESC, id DESC LIMIT ? OFFSET ?`,
+    )
+    .all(Math.min(Math.max(1, limit), 100), Math.max(0, offset));
+  return { total, rows };
 }
 
 export async function purgeSignupLog(db, before) {

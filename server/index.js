@@ -168,6 +168,8 @@ import {
   getNewsletterOptIn,
   confirmNewsletterOptIn,
   startConfirmationWindow,
+  getSignupState,
+  noteSignupMail,
   unblockSigning,
   selectedNewsletterSigners,
   listNewsletterSignerIds,
@@ -255,7 +257,18 @@ import { checkRateLimit, releaseRateLimit } from "./ratelimit.js";
 import { clientIp } from "./client-ip.js";
 import { guardResend, guardSignup } from "./signup-guard.js";
 import { getAbuseSettings, saveAbuseSettings } from "./abuse-settings.js";
-import { purgeSignupLog } from "../db/signup-log.js";
+import {
+  countSignupEvents,
+  listSignupLog,
+  purgeSignupLog,
+} from "../db/signup-log.js";
+import {
+  discardHeldGroup,
+  listHeldGroups,
+  noteReleasedMail,
+  releaseHeldGroup,
+  sendReleasedMail,
+} from "./held-queue.js";
 import { createAdminSessions } from "./admin-sessions.js";
 import { stopCache } from "./cache.js";
 import { runBackup, backupStatus } from "./backup.js";
@@ -776,6 +789,37 @@ const NO_CAMPAIGN_PROFILE =
   "Richte zuerst in den Einstellungen den Newsletter-Versand ein. Scaleway versendet keine Newsletter und Rundmails.";
 function campaignMailRefused() {
   return mailer.campaign ? null : json({ error: NO_CAMPAIGN_PROFILE }, 409);
+}
+
+// A release or discard of one held group. The body names the group and the
+// last hold the admin saw (`through`); sign-ups held after it wait for the
+// next decision. The admin log records the group and how many it covered.
+async function heldDecision(req, action, decide) {
+  return adminJson(req, async () => {
+    if (bodyTooLarge(req))
+      return json({ error: "Die Anfrage ist zu groß." }, 413);
+    const body = await parseJsonBody(req);
+    const through = new Date(body.through);
+    if (
+      typeof body.group !== "string" ||
+      !body.group ||
+      Number.isNaN(through.getTime())
+    )
+      return json({ error: "Gruppe oder Zeitpunkt fehlt." }, 400);
+    return durableWork.run(async () => {
+      const result = await decide({ group: body.group, through });
+      if (!result.count)
+        return json(
+          { error: "In dieser Gruppe wartet keine Anmeldung mehr." },
+          404,
+        );
+      await recordAdminAction(action, {
+        count: result.count,
+        detail: { group: body.group },
+      });
+      return json(result);
+    });
+  });
 }
 
 // A mail the team sends one person by hand: never to a blocked mailbox, and
@@ -3919,7 +3963,11 @@ const server = Bun.serve(
       },
 
       // A sign-up still waiting for its click gets a fresh link, like the
-      // person's own "send again" on the letter page.
+      // person's own "send again" on the letter page. It skips the sign-up
+      // guard: the team picked this one person, adminMailRefused keeps
+      // blocked addresses out and repeated clicks apart, and the mail counts
+      // for the address's daily limit. A held sign-up is decided on in the
+      // review, with its group, so it gets no mail from here.
       "/api/admin/signers/:id/resend-confirmation": {
         async POST(req) {
           return adminJson(req, async () => {
@@ -3931,6 +3979,14 @@ const server = Bun.serve(
               if (signer.verified)
                 return json(
                   { error: "Diese Unterschrift ist bereits bestätigt." },
+                  409,
+                );
+              if ((await getSignupState(signer.email)).wasHeld)
+                return json(
+                  {
+                    error:
+                      "Die Bestätigungsmail dieser Anmeldung wird zurückgehalten. Entscheide in der Übersicht über ihre Gruppe.",
+                  },
                   409,
                 );
               const refused = await adminMailRefused(
@@ -3948,6 +4004,7 @@ const server = Bun.serve(
                 signerId: id,
                 baseUrl: BASE_URL,
               });
+              await noteSignupMail(signer.email, new Date());
               await recordAdminAction("signer.resend-confirmation", {
                 targetId: id,
               });
@@ -4385,6 +4442,16 @@ const server = Bun.serve(
                 new Date(Date.now() + 6 * 3600000),
               )),
               expiredUnmailed: await getExpiredUnmailedSignups(),
+              // Held sign-ups nobody released or discarded, from the
+              // sign-up log.
+              expiredHeld: {
+                count: await countSignupEvents(
+                  sqlDb,
+                  "expired",
+                  new Date(Date.now() - privacy.signupLogMs),
+                ),
+                days: privacy.signupLogDays,
+              },
             });
           });
         },
@@ -4572,6 +4639,45 @@ const server = Bun.serve(
               { immediate: true },
             );
             return json(saved);
+          });
+        },
+      },
+
+      // The held queue (server/held-queue.js): its groups with their
+      // evidence, and a release or discard of one group as the admin saw it.
+      "/api/admin/held": {
+        async GET(req) {
+          return adminJson(req, async () => json(await listHeldGroups()));
+        },
+      },
+      "/api/admin/held/release": {
+        async POST(req) {
+          return heldDecision(req, "held.release", async (decision) => {
+            const result = await releaseHeldGroup(
+              { ...decision, baseUrl: BASE_URL },
+              { queueEmail },
+            );
+            return { ...result, ...mailDelay() };
+          });
+        },
+      },
+      "/api/admin/held/discard": {
+        async POST(req) {
+          return heldDecision(req, "held.discard", discardHeldGroup);
+        },
+      },
+
+      // The sign-up log as the admin reads it below the review.
+      "/api/admin/signup-log": {
+        async GET(req) {
+          return adminJson(req, async () => {
+            const offset = Number(new URL(req.url).searchParams.get("offset"));
+            return json({
+              ...(await listSignupLog(sqlDb, {
+                offset: Number.isInteger(offset) ? offset : 0,
+              })),
+              days: privacy.signupLogDays,
+            });
           });
         },
       },
@@ -5037,6 +5143,8 @@ async function sendQueuedEmail(payload, job) {
   if (!payload.messageId && !job?.id)
     throw new Error("Queued email needs a logical message identity");
   const scope = `transactional:${payload.messageId || job.id}`;
+  // A mail a held group's release queued (server/held-queue.js).
+  const released = payload.kind === "verification" && payload.released;
   // The mail went out on an earlier run that failed before the job was
   // acknowledged. What the mail's acceptance starts may be what failed, so
   // it is recorded again, from when the mail went out.
@@ -5048,6 +5156,8 @@ async function sendQueuedEmail(payload, job) {
         payload.token,
         confirmationExpiry(acceptedAt),
       );
+    if (released)
+      await noteReleasedMail(payload.signerId, new Date(acceptedAt));
     return;
   }
   if (payload.to) {
@@ -5114,18 +5224,23 @@ async function sendQueuedEmail(payload, job) {
           connection,
         }),
       ...(args.kind === "verification" && {
-        onAccepted: (_connection, acceptedAt) =>
-          startConfirmationWindow(
+        async onAccepted(_connection, acceptedAt) {
+          await startConfirmationWindow(
             payload.signerId,
             args.token,
             confirmationExpiry(acceptedAt),
-          ),
+          );
+          if (released)
+            await noteReleasedMail(payload.signerId, new Date(acceptedAt));
+        },
       }),
     },
     async () => {
       switch (args.kind) {
         case "verification":
-          return await sendVerificationEmail(args);
+          return released
+            ? await sendReleasedMail(args.to, () => sendVerificationEmail(args))
+            : await sendVerificationEmail(args);
         case "already-signed":
           return await sendAlreadySignedEmail(args);
         case "newsletter-optin":
@@ -5161,8 +5276,8 @@ async function sendQueuedEmail(payload, job) {
 // a dead-lettered one is removed this long after it died (config privacy).
 const EMAIL_JOB_TTL_S = privacy.emailJobRetentionS;
 
-async function queueEmail(kind, args) {
-  return durableWork.email(kind, args);
+async function queueEmail(kind, args, options) {
+  return durableWork.email(kind, args, options);
 }
 
 async function handleMaintenanceJob({ task }) {
