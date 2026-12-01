@@ -58,6 +58,18 @@ const builtInTemplates = {
     html_body:
       "<p>Hello {{name}},</p><p>you asked us to send you our campaign emails. We need your confirmation before we may do that.</p><p><a href=\"{{confirmUrl}}\">Confirm newsletter subscription</a></p><p>If you don't want this, there is nothing to do: without your confirmation you won't get the newsletter.</p>",
   },
+  deletion: {
+    name: "Unterschrift löschen",
+    subject: "Lösche deine Unterschrift",
+    html_body:
+      '<p>Hallo,</p><p>du hast gebeten, deine Unterschrift und alle gespeicherten Daten zu löschen.</p><p><a href="{{deleteUrl}}">Daten endgültig löschen</a></p><p>Der Link gilt {{linkHours}} Stunden. Wenn du das nicht warst, musst du nichts tun.</p>',
+  },
+  "deletion.en": {
+    name: "Delete your signature",
+    subject: "Delete your signature",
+    html_body:
+      '<p>Hello,</p><p>you asked us to delete your signature and all stored data.</p><p><a href="{{deleteUrl}}">Delete your data for good</a></p><p>The link is valid for {{linkHours}} hours. If this wasn\'t you, there is nothing to do.</p>',
+  },
 };
 
 // ---- Person language ---------------------------------------------------------
@@ -196,7 +208,10 @@ export async function campaignVersion(campaign, template, lang) {
 export async function renderTemplateBySlug(slug, variables = {}, lang) {
   const stats = await getNewsletterStats();
   const template = await findTemplate(slug, lang);
-  if (!template) return null;
+  if (!template)
+    throw new Error(
+      `No email template "${slug}" for language ${normalizeLang(cfg, lang)}`,
+    );
 
   const allVariables = {
     signerCount: stats.signerCount?.toLocaleString(langLocale(lang)) || "0",
