@@ -47,6 +47,7 @@ export const ADMIN_ACTIONS = {
   "held.end-hold-all": "Anhalten aller Bestätigungsmails beendet",
   "email.reconcile": "Unklare Zustellungen abgeschlossen",
   "email.requeue-failed": "Fehlgeschlagene E-Mails erneut eingereiht",
+  "email.webhook": "Rückmeldungen des Mail-Anbieters eingerichtet",
   "session.logout-everywhere": "Alle Sitzungen beendet",
 };
 

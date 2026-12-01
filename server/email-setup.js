@@ -9,6 +9,7 @@ import { resolvePrivacy } from "../config/privacy.js";
 import { ensureEmailAttemptSubjects } from "../db/email-attempts.js";
 import { emailHmac } from "../db/erasure-log.js";
 import { isUndeliverable } from "./feedback.js";
+import { registerWebhook, reportsComplaints } from "./webhook-setup.js";
 import {
   EMAIL_TEST_SUBJECT,
   identifiedEmailTest,
@@ -461,6 +462,10 @@ export async function createEmailManager(
     // The delivery scopes being sent right now. Both profiles share one set,
     // so a mail that one profile is sending is not sent again by the other.
     inFlight = new Set(),
+    // Where the provider reports bounces and complaints
+    // (server/webhook-setup.js). Without it, no webhook is registered.
+    webhookBase = null,
+    register = registerWebhook,
   } = {},
 ) {
   await connection.run(
@@ -590,7 +595,53 @@ export async function createEmailManager(
     setupFailure: state.setupFailure || null,
     lastSuccess: state.lastSuccess || null,
     activatedAt: state.activatedAt || null,
+    // The provider's reports of bounces and complaints. The record's secret
+    // and credentials stay here.
+    feedback: {
+      complaints: reportsComplaints(state.active?.provider),
+      webhook: state.webhook
+        ? {
+            provider: state.webhook.provider,
+            registeredAt: state.webhook.registeredAt,
+            confirmedAt: state.webhook.confirmedAt || null,
+            lastEventAt: state.webhook.lastEventAt || null,
+          }
+        : null,
+      failure: state.webhookFailure || null,
+    },
   });
+  // Registers the webhook of the active profile, when its provider has one.
+  // The network calls run outside the lock, so mail keeps going meanwhile.
+  async function setUpWebhook() {
+    const profile = structuredClone(state.active);
+    if (!webhookBase || !profile || !["resend", "scaleway"].includes(profile.provider))
+      return;
+    const previous = state.webhook || null;
+    try {
+      const record = await register(profile, webhookBase, {
+        previous,
+        // Stored before the subscription, so its confirmation is trusted.
+        onTopic: (partial) =>
+          locked(() =>
+            persist({ ...state, webhook: { ...partial, pending: true } }),
+          ),
+      });
+      await locked(() =>
+        persist({ ...state, webhook: record, webhookFailure: null }),
+      );
+    } catch (e) {
+      await locked(() =>
+        persist({
+          ...state,
+          webhookFailure: {
+            step: e.step || "network",
+            status: e.status ?? null,
+            at: new Date().toISOString(),
+          },
+        }),
+      );
+    }
+  }
   // An API key may be allowed to send and nothing else, so the test mail
   // checks an API profile instead of a request of its own.
   async function verify(p) {
@@ -746,7 +797,33 @@ export async function createEmailManager(
           ],
         };
         await persist(next);
+      }).then(async () => {
+        await setUpWebhook();
         return publicState();
+      });
+    },
+    // "Rückmeldungen einrichten" in the email settings: registers the webhook
+    // again, for a deployment profile that was never activated here or after
+    // a failed try.
+    async registerWebhook() {
+      await setUpWebhook();
+      return publicState();
+    },
+    // Signing secrets of the Resend webhook, and the Topics and Events topic
+    // the Scaleway webhook posts from, for server/webhooks.js.
+    get webhookSecrets() {
+      return state.webhook?.provider === "resend" ? [state.webhook.secret] : [];
+    },
+    get webhookTopics() {
+      return state.webhook?.provider === "scaleway"
+        ? [state.webhook.topicArn]
+        : [];
+    },
+    // A signed event arrived, or the subscription was confirmed.
+    noteWebhook(change) {
+      return locked(async () => {
+        if (!state.webhook) return;
+        await persist({ ...state, webhook: { ...state.webhook, ...change } });
       });
     },
     // When the mail service took the mail of this scope, or null while it

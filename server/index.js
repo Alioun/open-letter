@@ -283,7 +283,8 @@ import {
   holdAllStillOn,
   noteHoldAllAlerted,
 } from "./hold-all.js";
-import { purgeFeedbackEvents } from "./feedback.js";
+import { applyFeedback, purgeFeedbackEvents } from "./feedback.js";
+import { createWebhookHandlers } from "./webhook-routes.js";
 import {
   discardHeldGroup,
   heldAlertMail,
@@ -1413,14 +1414,20 @@ const sendsInFlight = new Set();
 const emailManager = await createEmailManager(emailConnection, cfg, {
   onActivate: () => refreshEmailFacts(),
   inFlight: sendsInFlight,
+  webhookBase: BASE_URL,
 });
 const newsletterEmail = await createEmailManager(emailConnection, cfg, {
   kind: "newsletter",
   onActivate: () => refreshEmailFacts(),
   inFlight: sendsInFlight,
+  webhookBase: BASE_URL,
 });
 const mailer = createMailer(emailManager, newsletterEmail);
 installEmailManager(mailer);
+const webhooks = createWebhookHandlers({
+  managers: [emailManager, newsletterEmail],
+  apply: applyFeedbackEvent,
+});
 function refreshEmailFacts() {
   if (!publications) return;
   for (const l of LANGUAGES) Object.assign(configFor(l).email, mailer.facts);
@@ -2121,6 +2128,7 @@ const server = Bun.serve(
               test: () => manager.test(revision, body.recipient),
               receipt: () => manager.confirmReceipt(revision, body.testId),
               activate: () => manager.activate(revision),
+              webhook: () => manager.registerWebhook(),
               ...(!newsletter && {
                 reconcile: () =>
                   emailManager.reconcile(body.scope, body.resolution, revision),
@@ -2145,6 +2153,8 @@ const server = Bun.serve(
               await recordAdminAction("email.reconcile");
             else if (body.action === "requeue-failed")
               await recordAdminAction("email.requeue-failed");
+            else if (body.action === "webhook")
+              await recordAdminAction("email.webhook");
             refreshEmailFacts();
             return json({ ...result, campaign: mailer.campaign });
           });
@@ -3085,6 +3095,24 @@ const server = Bun.serve(
               lang,
             );
           }
+        },
+      },
+
+      // Bounces and complaints from the mail providers (server/feedback.js).
+      // Each request carries the provider's signature, checked before
+      // anything changes.
+      "/api/webhooks/resend": {
+        async POST(req) {
+          const blocked = denyRate(req, "webhook", 600, 60 * 1000);
+          if (blocked) return blocked;
+          return handleWebhook(req, "resend");
+        },
+      },
+      "/api/webhooks/scaleway": {
+        async POST(req) {
+          const blocked = denyRate(req, "webhook", 600, 60 * 1000);
+          if (blocked) return blocked;
+          return handleWebhook(req, "scaleway");
         },
       },
 
@@ -5555,6 +5583,30 @@ async function sendHeldAlert() {
     { to: settings.alertTo, subject: mail.subject, html: alertHtml(mail) },
     { scope: `held-alert:${hour}` },
   );
+}
+
+// One provider event, applied once. A complaint about a confirmation mail
+// may start the hold-all, whose alert then goes out.
+async function applyFeedbackEvent(event) {
+  await durableWork.run(async () => {
+    const { holdAllStarted } = await applyFeedback(sqlDb, event);
+    if (holdAllStarted)
+      await enqueueJob(
+        "maintenance",
+        { task: "hold-all-alert" },
+        { maxAttempts: 5, expires: HOLD_ALL_ALERT_EXPIRES_S },
+      );
+  });
+}
+
+async function handleWebhook(req, provider) {
+  try {
+    return await webhooks[provider](req);
+  } catch (err) {
+    console.error(`POST /api/webhooks/${provider} error:`, err);
+    // The provider retries a failed delivery.
+    return new Response(null, { status: err.status || 500 });
+  }
 }
 
 // Once when a hold-all starts, to the same recipient. While no mail profile

@@ -1,0 +1,12 @@
+{
+  "Type": "SubscriptionConfirmation",
+  "MessageId": "4e1d2c3b-5a6f-4b7e-8d9c-0a1b2c3d4e5f",
+  "Token": "fixture-token",
+  "TopicArn": "arn:scw:sns:fr-par:project-6f2a0c1e-4b7d-4e2a-9c3f-1a2b3c4d5e6f:open-letter-feedback",
+  "Message": "You have chosen to subscribe to the topic. To confirm the subscription, visit the SubscribeURL included in this message.",
+  "SubscribeURL": "https://sns.mnq.fr-par.scaleway.com/?Action=ConfirmSubscription&TopicArn=fixture&Token=fixture-token",
+  "Timestamp": "2026-12-02T08:00:00.000Z",
+  "SignatureVersion": "1",
+  "SigningCertURL": "https://messaging.s3.fr-par.scw.cloud/fr-par/sns/sns_certificate_1f2e3d4c.crt",
+  "Signature": "I0rokmbZ4ln81beB7Wu3B0L3quAcap6c35WX+za7P+ef3rxxf0JiFGdryACptra0G2KW8CYPRIfctLDEiI1KR8SRFJRIxkj3z6qEtCHFRIW1pIFsY0ba7o/eigwgvgf7KnpvpPpIELPFBDktuj3rHjhAvr7O7OwZFP28NDmGIow86pHDulGJZA4nYRMvXBHc5vGWRkn7GQ+dc7pvxLmaK4uvg4ooGvHykOt9No42Y5RtSb//7BYiEu9CnnZUG2clXtMhpcoJK1KhCzPqOwUJOTEj4JzDrUR+XTR/Z025yhP4sgtoKHXcl0n6rNQkh0lqgjCn6cfzkuPGsjNOhIf65g=="
+}
