@@ -289,6 +289,9 @@ export const UI_DEFAULTS = {
     calendarButton: "Zum Kalender hinzufügen",
     unsubscribeFooter:
       '<footer>Du möchtest keine E-Mails mehr erhalten? <a href="{url}">Hier abmelden</a>.</footer>',
+    // Ends every confirmation mail (server/not-me.js).
+    notMeFooter:
+      '<footer>Du hast nicht unterschrieben? Klick auf <a href="{url}">Nicht ich</a>, dann löschen wir die Anmeldung und schreiben dir nicht mehr.</footer>',
     // Calendar file (.ics).
     icsSummary: "Treffen der {brand}",
     icsPlace: "Treffen der {brand}.\nOrt: {where}",
@@ -559,6 +562,8 @@ const UI_EN = {
     calendarButton: "Add to calendar",
     unsubscribeFooter:
       '<footer>Don\'t want these emails any more? <a href="{url}">Unsubscribe here</a>.</footer>',
+    notMeFooter:
+      "<footer>Didn't sign this? Click <a href=\"{url}\">Not me</a> and we'll delete the sign-up and stop emailing you.</footer>",
     icsSummary: "Meeting - {brand}",
     icsPlace: "{brand} meeting.\nPlace: {where}",
     icsPlaceLater: "{brand} meeting.\nWe'll email you the exact place.",

@@ -1,4 +1,8 @@
-import { emailHmac, erasureSubject } from "./email-identity.js";
+import {
+  canonicalMailbox,
+  emailHmac,
+  erasureSubject,
+} from "./email-identity.js";
 import { legacyAttemptScopes } from "./email-attempts.js";
 import { inDatabaseTransaction } from "./connection.js";
 import { forgetDeletedSigners } from "./admin-actions.js";
@@ -136,4 +140,50 @@ export async function eraseSubject(
     }
   }
   return changes;
+}
+
+// "Nicht ich": every unconfirmed sign-up of the mailbox whose block key is
+// `subjectHmac`, created up to `before` when given, goes with its queued
+// mails. Confirmed signatures stay. Returns the deleted rows.
+export async function discardPendingSignups(db, subjectHmac, before = null) {
+  const tables = await erasureTables(db);
+  if (!tables.has("signers")) return [];
+  const rows = (
+    await db
+      .query(
+        `SELECT id, email FROM signers
+         WHERE verified = 0 AND email IS NOT NULL AND (? IS NULL OR created_at <= ?)`,
+      )
+      .all(before, before)
+  ).filter((row) => emailHmac(canonicalMailbox(row.email)) === subjectHmac);
+  const jobTables = ["_honker_live", "_honker_dead"].filter((t) =>
+    tables.has(t),
+  );
+  for (const { id } of rows) {
+    await db.query(`DELETE FROM signers WHERE id = ?`).run(id);
+    for (const table of jobTables)
+      await db
+        .query(
+          `DELETE FROM ${table} /* public-neutral */
+           WHERE queue = 'emails' AND json_extract(payload, '$.signerId') = ?`,
+        )
+        .run(id);
+  }
+  // Confirmation mails queued before jobs named the sign-up carry only its
+  // address, so they are found by mailbox.
+  for (const table of jobTables) {
+    const legacy = await db
+      .query(
+        `SELECT id, payload ->> '$.to' AS "to" FROM ${table}
+         WHERE queue = 'emails' AND payload ->> '$.kind' = 'verification'
+           AND typeof(payload ->> '$.to') = 'text'`,
+      )
+      .all();
+    for (const job of legacy)
+      if (emailHmac(canonicalMailbox(job.to)) === subjectHmac)
+        await db
+          .query(`DELETE FROM ${table} /* public-neutral */ WHERE id = ?`)
+          .run(job.id);
+  }
+  return rows;
 }

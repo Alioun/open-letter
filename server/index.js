@@ -251,6 +251,7 @@ import {
   escapeHtml,
   pageCopy,
   newsletterOptInCopy,
+  notMeCopy,
   fill,
 } from "./pages.js";
 import { checkRateLimit, releaseRateLimit } from "./ratelimit.js";
@@ -259,9 +260,19 @@ import { guardResend, guardSignup } from "./signup-guard.js";
 import { getAbuseSettings, saveAbuseSettings } from "./abuse-settings.js";
 import {
   countSignupEvents,
+  countSignupEventsPerDay,
   listSignupLog,
   purgeSignupLog,
 } from "../db/signup-log.js";
+import { pressNotMe, readNotMeToken } from "./not-me.js";
+import {
+  HOLD_ALL_ALERT_EXPIRES_S,
+  endHoldAll,
+  getHoldAll,
+  holdAllAlertMail,
+  holdAllStillOn,
+  noteHoldAllAlerted,
+} from "./hold-all.js";
 import {
   discardHeldGroup,
   heldAlertMail,
@@ -1566,6 +1577,35 @@ const para = (html) => `<p>${html}</p>`;
 const heading = (html) => `<h1>${html}</h1>`;
 const postButton = (label) =>
   `<form method="post"><button type="submit">${label}</button></form>`;
+
+// The "Nicht ich" pages (server/not-me.js): `ask`, `done` or `expired`. Each
+// names the team's address, the only way to lift the block again.
+function notMePage(lang, state) {
+  const copy = notMeCopy(lang);
+  const address = escapeHtml(
+    cfg.legal?.contactEmail || cfg.footer?.contactEmail || "",
+  );
+  const contact = address
+    ? `<a href="mailto:${address}">${address}</a>`
+    : `<a href="${BASE_URL}">${escapeHtml(new URL(BASE_URL).host)}</a>`;
+  const lift = para(fill(copy.contact, { contact }));
+  const [status, inner] = {
+    ask: [
+      200,
+      heading(copy.heading) +
+        para(copy.text) +
+        postButton(copy.button) +
+        para(copy.note) +
+        lift,
+    ],
+    done: [200, heading(copy.doneHeading) + para(copy.doneText) + lift],
+    expired: [
+      410,
+      heading(copy.expiredHeading) + para(fill(copy.expiredText, { contact })),
+    ],
+  }[state];
+  return htmlPage(inner, status, lang);
+}
 
 function signingPausedApi(req) {
   return json({ error: reqUi(req).signForm.pausedMessage }, 503);
@@ -2910,6 +2950,47 @@ const server = Bun.serve(
             return Response.redirect(
               `${BASE_URL}${prefix}/?error=server-error`,
               303,
+            );
+          }
+        },
+      },
+
+      // "Nicht ich" from a confirmation mail (server/not-me.js). GET only
+      // asks, so a mail scanner opening the link blocks nothing. POST
+      // blocks: the page's button, and a mail client's one-click unsubscribe
+      // (RFC 8058), which posts to the same URL from the List-Unsubscribe
+      // header.
+      "/api/nicht-ich/:token": {
+        async GET(req) {
+          const blocked = denyRate(req, "token-link", 120, 15 * 60 * 1000);
+          if (blocked) return blocked;
+          const valid = readNotMeToken(req.params.token);
+          return notMePage(linkLang(req), valid ? "ask" : "expired");
+        },
+        async POST(req) {
+          const blocked = denyRate(req, "token-link", 120, 15 * 60 * 1000);
+          if (blocked) return blocked;
+          const lang = linkLang(req);
+          const subject = readNotMeToken(req.params.token);
+          if (!subject) return notMePage(lang, "expired");
+          try {
+            await durableWork.run(async () => {
+              const { holdAllStarted } = await pressNotMe(subject);
+              if (holdAllStarted)
+                await enqueueJob(
+                  "maintenance",
+                  { task: "hold-all-alert" },
+                  { maxAttempts: 5, expires: HOLD_ALL_ALERT_EXPIRES_S },
+                );
+            });
+            return notMePage(lang, "done");
+          } catch (err) {
+            console.error("POST /api/nicht-ich error:", err);
+            const copy = pagesIn(lang).error;
+            return htmlPage(
+              heading(copy.heading) + para(copy.text),
+              err.status || 500,
+              lang,
             );
           }
         },
@@ -4457,6 +4538,13 @@ const server = Bun.serve(
                 ),
                 days: privacy.signupLogDays,
               },
+              // "Nicht ich" presses per calendar day, today last.
+              notMe: await countSignupEventsPerDay(
+                sqlDb,
+                "not-me",
+                new Date(),
+                privacy.signupLogDays,
+              ),
             });
           });
         },
@@ -4672,6 +4760,28 @@ const server = Bun.serve(
       "/api/admin/held/discard": {
         async POST(req) {
           return heldDecision(req, "held.discard", discardHeldGroup);
+        },
+      },
+      // Ends the hold on every confirmation mail (server/hold-all.js).
+      "/api/admin/held/end-hold-all": {
+        async POST(req) {
+          return adminJson(req, () =>
+            sqlDb.transaction(
+              async () => {
+                if (!(await endHoldAll(sqlDb)))
+                  return json(
+                    {
+                      error:
+                        "Es werden gerade nicht alle Bestätigungsmails angehalten.",
+                    },
+                    409,
+                  );
+                await recordAdminAction("held.end-hold-all", {});
+                return json({ ok: true });
+              },
+              { immediate: true },
+            ),
+          );
         },
       },
 
@@ -5323,6 +5433,28 @@ async function sendHeldAlert() {
   );
 }
 
+// Once when a hold-all starts, to the same recipient. While no mail profile
+// works, the send defers the job (DeliveryDeferred), and a provider error
+// retries it until HOLD_ALL_ALERT_EXPIRES_S. A hold-all whose alert job ran
+// out first gets it from the hourly held-alert task once mail works. The
+// state records the sent alert, so it goes out once per hold-all.
+async function sendHoldAllAlert() {
+  const { settings } = await getAbuseSettings(sqlDb);
+  if (!settings.alertTo) return;
+  const holdAll = await getHoldAll(sqlDb);
+  if (!holdAll || holdAll.alerted) return;
+  const mail = holdAllAlertMail(holdAll, HELD_REVIEW_URL);
+  await emailManager.send(
+    { to: settings.alertTo, subject: mail.subject, html: alertHtml(mail) },
+    {
+      scope: `hold-all-alert:${holdAll.since}`,
+      eligible: (connection) => holdAllStillOn(connection, holdAll.since),
+      onAccepted: (connection, at) =>
+        noteHoldAllAlerted(connection, holdAll.since, at),
+    },
+  );
+}
+
 async function handleMaintenanceJob({ task }) {
   if (task === "campaign-reconcile") {
     const ids = await getDueCampaignIds();
@@ -5354,6 +5486,9 @@ async function handleMaintenanceJob({ task }) {
     await purgeSignupLog(sqlDb, new Date(Date.now() - privacy.signupLogMs));
   } else if (task === "held-alert") {
     await sendHeldAlert();
+    if (emailManager.status.ready) await sendHoldAllAlert();
+  } else if (task === "hold-all-alert") {
+    await sendHoldAllAlert();
   } else if (task === "purge-dead-emails") {
     // A backup that fails ends up here too, one job per failed hour.
     await purgeDeadJobs("maintenance", EMAIL_JOB_TTL_S);

@@ -23,6 +23,7 @@ import { db } from "../db/connection.js";
 import { countMailedSince, recordSignupEvent } from "../db/signup-log.js";
 import { getAbuseSettings, registrableDomain } from "./abuse-settings.js";
 import { ipNetworks } from "./client-ip.js";
+import { getHoldAll } from "./hold-all.js";
 import {
   getSignerIdByEmail,
   getSignupState,
@@ -69,12 +70,17 @@ export const MAIL_LIMITS = [
   },
 ];
 
-// The first mail limit this sign-up's mail would go over, or null.
-async function mailLimitReached(signup, limits) {
+// The hold for this sign-up's confirmation mail, or null: every one while
+// the hold-all is on (server/hold-all.js), else the first mail limit it
+// would go over.
+async function confirmationHold(signup, limits) {
+  if (await getHoldAll(db, signup.now))
+    return { kind: "hold", reason: "hold-all", group: "hold-all" };
   for (const limit of MAIL_LIMITS) {
     if (!limit.applies(signup)) continue;
     const since = new Date(signup.now.getTime() - limit.windowMs);
-    if ((await limit.count(signup, since)) >= limit.max(limits)) return limit;
+    if ((await limit.count(signup, since)) >= limit.max(limits))
+      return { kind: "hold", reason: limit.key, group: limit.group(signup) };
   }
   return null;
 }
@@ -105,10 +111,12 @@ async function decide(signup, limits) {
   if (!addressMayGetMail(state, limits, signup.now))
     return { kind: "skip-mail" };
   if (state.verified) return { kind: "send", mail: "already-signed" };
-  const limit = await mailLimitReached(signup, limits);
-  if (limit)
-    return { kind: "hold", reason: limit.key, group: limit.group(signup) };
-  return { kind: "send", mail: "verification" };
+  return (
+    (await confirmationHold(signup, limits)) ?? {
+      kind: "send",
+      mail: "verification",
+    }
+  );
 }
 
 const mailWaitUntil = (signup) =>
@@ -245,12 +253,11 @@ export async function guardResend(request, { queueEmail }) {
   let verdict;
   if (!addressMayGetMail(state, limits, signup.now))
     verdict = { kind: "skip-mail" };
-  else {
-    const limit = await mailLimitReached(signup, limits);
-    verdict = limit
-      ? { kind: "hold", reason: limit.key, group: limit.group(signup) }
-      : { kind: "send", mail: "verification" };
-  }
+  else
+    verdict = (await confirmationHold(signup, limits)) ?? {
+      kind: "send",
+      mail: "verification",
+    };
   if (verdict.kind === "send") {
     await refreshVerificationToken(
       signup.email,

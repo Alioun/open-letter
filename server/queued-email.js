@@ -9,6 +9,7 @@ import {
   issueZoomUnsubscribeToken,
 } from "./db.js";
 import { buildUnsubscribeHeaders, pageUrl } from "./email.js";
+import { notMeLink } from "./not-me.js";
 
 const notExpired = (at) => Boolean(at) && at > new Date().toISOString();
 
@@ -178,5 +179,13 @@ export async function prepareQueuedEmail(payload) {
       signerId: signer.id,
       lang: signer.lang,
     })),
+    // A confirmation mail's one-click header blocks like its "Nicht ich"
+    // link (server/not-me.js).
+    ...(kind === "verification" && notMeArgs(baseUrl, signer)),
   };
+}
+
+function notMeArgs(baseUrl, signer) {
+  const notMeUrl = notMeLink(baseUrl, signer.email, signer.lang);
+  return { notMeUrl, headers: buildUnsubscribeHeaders(notMeUrl) };
 }

@@ -83,7 +83,9 @@ describe("queued transactional mail", () => {
     expect(args.name).toBe("Pia Pending");
     expect(args.token).toBe("verify-tok");
     expect(args.unsubscribeUrl).toStartWith(`${base}/abmelden/`);
-    expect(args.headers["List-Unsubscribe"]).toContain("/opt-out");
+    // The one-click header blocks like the mail's "Nicht ich" link.
+    expect(args.headers["List-Unsubscribe"]).toBe(`<${args.notMeUrl}>`);
+    expect(args.notMeUrl).toStartWith(`${base}/api/nicht-ich/`);
   });
 
   test("no mail once the signer is gone, confirmed, or the link expired", async () => {

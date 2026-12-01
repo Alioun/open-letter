@@ -20,7 +20,8 @@ const REASONS = {
     `Mehr als ${limits.freemailDomainPerHour} Mails pro Stunde an diese Freemail-Domain`,
   "freemail-total": (limits) =>
     `Mehr als ${limits.freemailPerHour} Mails pro Stunde an alle Freemail-Domains zusammen`,
-  "hold-all": () => "Alle Bestätigungsmails waren angehalten",
+  "hold-all": (limits) =>
+    `Alle Bestätigungsmails angehalten: ${limits.notMePerHour} oder mehr „Nicht ich“-Meldungen in einer Stunde`,
 };
 
 export const heldReasonText = (reason, limits) =>

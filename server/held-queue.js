@@ -25,6 +25,7 @@ import { db } from "../db/connection.js";
 import { recordSignupEvent } from "../db/signup-log.js";
 import { getAbuseSettings, registrableDomain } from "./abuse-settings.js";
 import { DeliveryDeferred } from "./email-setup.js";
+import { getHoldAll } from "./hold-all.js";
 
 const HOUR = 60 * 60 * 1000;
 const privacy = resolvePrivacy(cfg);
@@ -142,6 +143,9 @@ function logScope(key) {
     };
   if (key === "freemail")
     return { held: ["reason = 'freemail-total'"], sent: ["freemail = 1"] };
+  // Held while every mail was held: what went out to anyone meanwhile.
+  if (key === "hold-all")
+    return { held: ["reason = 'hold-all'"], sent: ["1 = 1"] };
   return { held: ["reason = ?", key], sent: null };
 }
 
@@ -212,7 +216,8 @@ const groupBy = (signups) => {
 };
 
 // The queue as the review shows it: each group with its evidence, oldest
-// first, and the totals the banner and the alert mail name.
+// first, the totals the banner and the alert mail name, and the hold-all
+// while it is on (server/hold-all.js).
 export async function listHeldGroups(now = new Date()) {
   const signups = await heldSignups(now);
   const planned = await plannedSends(now);
@@ -250,6 +255,7 @@ export async function listHeldGroups(now = new Date()) {
     // The limits the reasons name, without the freemail list and the alert
     // recipient.
     limits: Object.fromEntries(ABUSE_LIMITS.map((key) => [key, settings[key]])),
+    holdAll: await getHoldAll(db, now),
   };
 }
 
@@ -432,8 +438,10 @@ export function heldAlertMail(queue, reviewUrl) {
       queue.expiringSoon
         ? `${count(queue.expiringSoon, "Anmeldung läuft", "Anmeldungen laufen")} in den nächsten 12 Stunden ab. Entscheidest du bis dahin nicht, werden sie gelöscht.`
         : "In den nächsten 12 Stunden läuft keine Anmeldung ab.",
+      queue.holdAll &&
+        "Alle neuen Bestätigungsmails werden angehalten, weil Empfänger „Nicht ich“ gemeldet haben.",
       `Prüfen und entscheiden: ${reviewUrl}`,
       "Diese Mail kommt jede Stunde, solange Bestätigungsmails zurückgehalten werden.",
-    ],
+    ].filter(Boolean),
   };
 }

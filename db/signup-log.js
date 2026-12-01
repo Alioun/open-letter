@@ -12,6 +12,7 @@
 // Every function takes the connection explicitly, like db/admin-actions.js.
 import { createHmac } from "node:crypto";
 import { MAILED_EVENTS, SIGNUP_EVENTS } from "../config/signup-events.js";
+import { DISPLAY_TIME_ZONE } from "../config/time-zone.js";
 
 // 16 hex characters of the HMAC, or null for a missing value.
 export function signupLogHash(value) {
@@ -87,6 +88,34 @@ export async function countSignupEvents(db, event, since) {
     .query(`SELECT COUNT(*) AS n FROM signup_log WHERE event = ? AND at > ?`)
     .get(event, since.toISOString());
   return row.n;
+}
+
+const DAY = 24 * 60 * 60 * 1000;
+// The calendar day of an instant in DISPLAY_TIME_ZONE, as YYYY-MM-DD.
+const calendarDay = new Intl.DateTimeFormat("en-CA", {
+  timeZone: DISPLAY_TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+}).format;
+
+// How often `event` was logged on each of the `days` calendar days in
+// DISPLAY_TIME_ZONE up to the one of `now`, oldest first, by YYYY-MM-DD.
+export async function countSignupEventsPerDay(db, event, now, days) {
+  const today = Date.parse(calendarDay(now));
+  const list = Array.from({ length: days }, (_, n) =>
+    new Date(today - (days - 1 - n) * DAY).toISOString().slice(0, 10),
+  );
+  // A day earlier than the first day's UTC midnight covers every offset.
+  const rows = await db
+    .query(`SELECT at FROM signup_log WHERE event = ? AND at >= ?`)
+    .all(event, new Date(Date.parse(list[0]) - DAY).toISOString());
+  const counts = new Map();
+  for (const { at } of rows) {
+    const day = calendarDay(new Date(at));
+    counts.set(day, (counts.get(day) ?? 0) + 1);
+  }
+  return list.map((day) => ({ day, count: counts.get(day) ?? 0 }));
 }
 
 // Newest first, as the admin reads it. `network` and `agent` are the first

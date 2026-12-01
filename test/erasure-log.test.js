@@ -23,6 +23,7 @@ import {
   BLOCK_SIGNING,
   UNBLOCK_SIGNING,
 } from "../db/erasure-log.js";
+import { notMeToken, pressNotMe, readNotMeToken } from "../server/not-me.js";
 
 beforeEach(resetDb);
 
@@ -206,6 +207,40 @@ describe("erasure log", () => {
         .query("SELECT COUNT(*) AS blocks FROM erasure_log WHERE kind = ?")
         .get(BLOCK_SIGNING),
     ).toEqual({ blocks: 0 });
+  });
+
+  test("a 'Nicht ich' press survives a restore: the pending sign-up and its mail go, a confirmed signature stays", async () => {
+    const created = isoAgoDays(0);
+    // The backup, taken before the presses: Rosa's sign-up waits for its
+    // confirmation mail, Karl's signature is confirmed.
+    const pending = await restored
+      .query(
+        `INSERT INTO signers (name, email, verified, newsletter, created_at)
+         VALUES ('Rosa', 'Rosa+brief@verein.de', 0, 0, ?) RETURNING id`,
+      )
+      .get(created);
+    await copyRow("signers", "karl@verein.de", created);
+    await restored.run(
+      "CREATE TABLE _honker_live (id INTEGER PRIMARY KEY, queue TEXT, payload TEXT)",
+    );
+    await restored
+      .query("INSERT INTO _honker_live (queue, payload) VALUES ('emails', ?)")
+      .run(JSON.stringify({ kind: "verification", signerId: pending.id }));
+
+    await addVerifiedSigner({ email: "karl@verein.de", created_at: created });
+    for (const email of ["rosa@verein.de", "karl@verein.de"]) {
+      const now = new Date();
+      await db.transaction(
+        () => pressNotMe(readNotMeToken(notMeToken(email, now), now), now),
+        { immediate: true },
+      );
+    }
+
+    await applyErasureLog(restored, await readErasureLog(db));
+    expect(
+      await restored.query("SELECT email, verified FROM signers").all(),
+    ).toEqual([{ email: "karl@verein.de", verified: 1 }]);
+    expect(await countIn(restored, "_honker_live")).toBe(0);
   });
 
   test("old entries are purged", async () => {

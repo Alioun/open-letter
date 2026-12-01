@@ -13,7 +13,11 @@
 // Every function takes the connection explicitly: the restore script works on
 // connections of its own.
 import { emailHmac, erasureSubject } from "./email-identity.js";
-import { eraseSubject, erasureTables } from "./erasure.js";
+import {
+  discardPendingSignups,
+  eraseSubject,
+  erasureTables,
+} from "./erasure.js";
 export { emailHmac } from "./email-identity.js";
 
 // Same definition as in db/schema.sql; repeated so a restored pre-log backup
@@ -35,15 +39,23 @@ export const CLEAR_OCCUPATION = "clear-occupation"; // organisation taken off
 export const CLEAR_SIGNER_FUNCTION = "clear-signer-function";
 export const BLOCK_SIGNING = "block-signing"; // removed by the admin; may not sign again
 export const UNBLOCK_SIGNING = "unblock-signing"; // that block, lifted again
+// "Nicht ich": the mailbox's unconfirmed sign-ups deleted. Keyed by the
+// mailbox's block key, like BLOCK_SIGNING.
+export const DISCARD_PENDING = "discard-pending";
 
 export async function recordErasure(db, email, kind, at = new Date()) {
+  await recordErasureHmac(db, emailHmac(email), kind, at);
+}
+
+// The same for an address known only by its keyed hash.
+export async function recordErasureHmac(db, hmac, kind, at = new Date()) {
   await db
     .query(
       `INSERT INTO erasure_log /* public-neutral */ (email_hmac, kind, at)
        VALUES (?, ?, ?)
        ON CONFLICT (email_hmac, kind) DO UPDATE SET at = MAX(erasure_log.at, excluded.at)`,
     )
-    .run(emailHmac(email), kind, at.toISOString());
+    .run(hmac, kind, at.toISOString());
 }
 
 // Undo an opt-out entry when the person opts back in, so a restore doesn't
@@ -90,6 +102,7 @@ export async function applyErasureLog(db, entries) {
     [CLEAR_OCCUPATION]: 0,
     [CLEAR_SIGNER_FUNCTION]: 0,
     [UNBLOCK_SIGNING]: 0,
+    [DISCARD_PENDING]: 0,
   };
   if (!entries.length) return applied;
   return db.transaction(
@@ -126,6 +139,9 @@ export async function applyErasureLog(db, entries) {
       for (const { email_hmac, kind, at } of entries) {
         if (kind === ERASE) {
           if (await eraseSubject(db, { subjectHmac: email_hmac, before: at }))
+            applied[kind]++;
+        } else if (kind === DISCARD_PENDING) {
+          if ((await discardPendingSignups(db, email_hmac, at)).length)
             applied[kind]++;
         } else if (kind === UNBLOCK_SIGNING) {
           // Whichever of block and lifting came last holds: a block the

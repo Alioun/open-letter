@@ -181,6 +181,37 @@ export function newsletterOptInCopy(lang) {
   return NEWSLETTER_OPT_IN_COPY[lang] || NEWSLETTER_OPT_IN_COPY.de;
 }
 
+// The page behind "Nicht ich" in a confirmation mail (server/not-me.js), kept
+// apart like the one above. {contact} is the team's address as a link.
+const NOT_ME_COPY = {
+  de: {
+    heading: "Nicht unterschrieben?",
+    text: "Mit deiner E-Mail-Adresse hat sich jemand für diesen Brief eingetragen. Warst du das nicht, klick auf den Button. Dann löschen wir die Anmeldung und sperren deine Adresse. Danach kann niemand mehr mit ihr unterschreiben, und wir schicken dir keine Bestätigungsmail mehr.",
+    button: "Nicht ich: Adresse sperren",
+    note: "Warst du es doch? Dann schließ diese Seite einfach und bestätige deine Unterschrift mit dem Link aus der E-Mail.",
+    doneHeading: "Deine Adresse ist gesperrt",
+    doneText: "Wir haben die Anmeldung gelöscht. Mit deiner Adresse kann niemand mehr unterschreiben, und du bekommst keine Bestätigungsmail mehr von uns.",
+    contact: "Möchtest du später doch unterschreiben? Schreib uns an {contact}, dann heben wir die Sperre auf.",
+    expiredHeading: "Link abgelaufen",
+    expiredText: "Dieser Link ist nicht mehr gültig. Bekommst du trotzdem weiter E-Mails von uns, schreib uns an {contact}.",
+  },
+  en: {
+    heading: "Didn't sign?",
+    text: "Someone used your email address to sign this letter. If that wasn't you, press the button. We'll delete the sign-up and block your address. Nobody can sign with it after that, and we won't send you another confirmation email.",
+    button: "Not me: block my address",
+    note: "Was it you after all? Then just close this page and confirm your signature with the link in the email.",
+    doneHeading: "Your address is blocked",
+    doneText: "We've deleted the sign-up. Nobody can sign with your address any more, and you won't get another confirmation email from us.",
+    contact: "Want to sign after all? Write to us at {contact} and we'll lift the block.",
+    expiredHeading: "Link expired",
+    expiredText: "This link is no longer valid. If you still get emails from us, write to us at {contact}.",
+  },
+};
+
+export function notMeCopy(lang) {
+  return NOT_ME_COPY[lang] || NOT_ME_COPY.de;
+}
+
 // Default page copy for a language; German for "de" and anything unknown.
 export function defaultPageCopy(lang) {
   return PAGE_COPY[lang] || DEFAULT_PAGE_COPY;

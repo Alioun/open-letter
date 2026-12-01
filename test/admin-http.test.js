@@ -427,8 +427,9 @@ describe("admin routes on a working server", () => {
     });
     const read = (query = "") =>
       server.request(`/api/admin/overview${query}`, { token });
-    const since = encodeURIComponent(hours(-6));
-    const { expiredUnmailed, expiredHeld, ...activity } = await (
+    const sinceAt = hours(-6);
+    const since = encodeURIComponent(sinceAt);
+    const { expiredUnmailed, expiredHeld, notMe, ...activity } = await (
       await read(`?since=${since}`)
     ).json();
     expect(activity).toEqual({
@@ -437,6 +438,15 @@ describe("admin routes on a working server", () => {
       pendingExpiringSoon: 1,
     });
     expect(expiredHeld).toEqual({ count: 0, days: 7 });
+    // One entry per day of the sign-up log, the last for today in Berlin,
+    // whatever `since` says.
+    expect(notMe).toHaveLength(7);
+    expect(notMe.at(-1)).toEqual({
+      day: new Date().toLocaleDateString("en-CA", {
+        timeZone: "Europe/Berlin",
+      }),
+      count: 0,
+    });
     // The five-minute cleanup may have taken "Abgelaufen" by now: no mail ever
     // went to it, so it then counts as lost.
     expect(expiredUnmailed.days).toBe(30);

@@ -1,7 +1,8 @@
 // Preload for the HTTP test of a mail outage: the example letter with a
 // confirmation link that is valid for one hour while a queued mail is kept
 // for a day, and a mail service that refuses every mail while the file
-// `down` exists in MAIL_FIXTURE_DIR. Mails it takes go to `messages.jsonl`.
+// `down` exists in MAIL_FIXTURE_DIR. Mails it takes go to `messages.jsonl`,
+// with their HTML and headers.
 // While the file `fail-window` exists there, the next write that starts a
 // link's time fails, once, and removes the file.
 import { appendFileSync, existsSync, rmSync } from "node:fs";
@@ -29,7 +30,7 @@ globalThis.fetch = async (input, init = {}) => {
   }
   appendFileSync(
     join(dir, "messages.jsonl"),
-    JSON.stringify({ to, html: body.html }) + "\n",
+    JSON.stringify({ to, html: body.html, headers: body.headers }) + "\n",
   );
   return Response.json({ id: crypto.randomUUID() });
 };

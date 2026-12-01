@@ -20,6 +20,7 @@ export const SIGNUP_EVENTS = {
   honeypot: "Verworfen: verstecktes Feld ausgefüllt",
   // Dropped without a word: the address is on the block list.
   blocked: "Verworfen: Adresse gesperrt",
+  // A recipient pressed "Nicht ich" in a confirmation mail (server/not-me.js).
   "not-me": "„Nicht ich“ gemeldet",
   released: "Zurückgehaltene E-Mail freigegeben",
   // A released mail went out. The limits for new sign-ups do not count it.
@@ -30,3 +31,7 @@ export const SIGNUP_EVENTS = {
 
 // The events that sent a mail. The hourly limits per domain count these.
 export const MAILED_EVENTS = ["mailed", "already-signed"];
+
+// The events that count toward holding every confirmation mail
+// (server/hold-all.js): recipients who say they never signed.
+export const HOLD_ALL_EVENTS = ["not-me"];

@@ -157,14 +157,22 @@ export function interpolateTemplate(value, variables = {}) {
   );
 }
 
+// A confirmation mail (`notMeUrl`) always ends with the "Nicht ich" line,
+// also when its template has a footer of its own. Any other mail with an
+// unsubscribe link gets the unsubscribe line unless its template has one.
+function mailFooter(body, { notMeUrl, unsubscribeUrl }, lang) {
+  if (notMeUrl)
+    return fillText(serverStrings(lang).notMeFooter, { url: notMeUrl });
+  if (unsubscribeUrl && !/<footer[\s>]/i.test(body))
+    return fillText(serverStrings(lang).unsubscribeFooter, {
+      url: unsubscribeUrl,
+    });
+  return "";
+}
+
 export function renderEmailHtml(htmlBody, variables = {}, lang) {
   const body = interpolateTemplate(htmlBody, variables);
-  const needsFooter = variables.unsubscribeUrl && !/<footer[\s>]/i.test(body);
-  const footer = needsFooter
-    ? fillText(serverStrings(lang).unsubscribeFooter, {
-        url: variables.unsubscribeUrl,
-      })
-    : "";
+  const footer = mailFooter(body, variables, lang);
   const document = `<!doctype html><html><head><meta charset="utf-8"><style>${emailCss()}</style></head><body>${body}${footer}</body></html>`;
   return juice(document);
 }
@@ -372,6 +380,7 @@ export async function sendVerificationEmail({
   baseUrl,
   headers,
   unsubscribeUrl,
+  notMeUrl,
   lang,
 }) {
   console.log(`[email] verification toDomain=${getEmailDomain(to)}`);
@@ -379,7 +388,7 @@ export async function sendVerificationEmail({
   const firstName = name.split(/\s/)[0];
   const rendered = await renderTemplateBySlug(
     "verification",
-    { name, firstName, confirmUrl, unsubscribeUrl },
+    { name, firstName, confirmUrl, unsubscribeUrl, notMeUrl },
     lang,
   );
 
