@@ -3,10 +3,10 @@ import exec from "k6/execution";
 
 export const BASE = __ENV.BASE_URL || "http://app:3000";
 
-// A distinct client IP per VU (visitors) or per iteration (sign-ups). Sign-ups
-// send it as X-Forwarded-For, the header the app reads behind its proxy
-// (TRUST_PROXY=true, server/client-ip.js), so the per-network sign-up limits
-// count each one once. Reads still send X-Real-IP, which the app ignores.
+// A distinct client IP per VU (visitors) or per iteration (sign-ups). Every
+// request sends it as X-Forwarded-For, the header the app reads behind its
+// proxy (TRUST_PROXY=true, server/client-ip.js), so each tab and each signer
+// counts once against the per-IP limits, as in production.
 export function ipFor(n) {
   return `10.${(n >> 16) & 255}.${(n >> 8) & 255}.${n & 255}`;
 }
@@ -56,7 +56,7 @@ export function sessionToken(ip, tags) {
   const cached = tokens[ip];
   if (cached && cached.exp > now) return cached.token;
   const res = http.get(`${BASE}/api/session`, {
-    headers: { "X-Real-IP": ip },
+    headers: { "X-Forwarded-For": ip },
     tags: { ...tags, name: "/api/session" },
   });
   if (res.status !== 200) return null;

@@ -16,7 +16,7 @@ export const successfulPageLoads = new Counter("successful_page_loads");
 export function pageLoad(ip, tags) {
   const html = http.get(`${BASE}/`, {
     headers: {
-      "X-Real-IP": ip,
+      "X-Forwarded-For": ip,
       "User-Agent":
         "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/142.0.0.0 Safari/537.36",
     },
@@ -49,7 +49,7 @@ export function pageLoad(ip, tags) {
   }
   const token = sessionToken(ip, tags);
   const params = (name) => ({
-    headers: { "X-Real-IP": ip, "X-Api-Token": token },
+    headers: { "X-Forwarded-For": ip, "X-Api-Token": token },
     tags: { ...tags, name },
   });
   const rs = http.batch([
@@ -88,7 +88,7 @@ export function pageLoad(ip, tags) {
 export function poll(ip, tags) {
   const token = sessionToken(ip, tags);
   const params = (name) => ({
-    headers: { "X-Real-IP": ip, "X-Api-Token": token },
+    headers: { "X-Forwarded-For": ip, "X-Api-Token": token },
     tags: { ...tags, name },
   });
   const rs = http.batch([
@@ -120,7 +120,7 @@ export function search(ip, tags) {
   const res = http.get(
     `${BASE}/api/signers?filter=alle&search=${encodeURIComponent(term)}&limit=18&offset=0&sort=asc`,
     {
-      headers: { "X-Real-IP": ip, "X-Api-Token": token },
+      headers: { "X-Forwarded-For": ip, "X-Api-Token": token },
       tags: { ...tags, name: "/api/signers?search" },
     },
   );
