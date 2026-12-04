@@ -69,6 +69,27 @@ const ADDED_INDEXES = [
   // Release paces mails after the released mails still waiting.
   `CREATE INDEX IF NOT EXISTS idx_signers_release_planned
      ON signers (release_planned_at) WHERE release_planned_at IS NOT NULL`,
+  // Public reads filter on verified and show_publicly, then read one more
+  // column and show_signer_details (server/db.js, publicRegionColumns and
+  // publicDetailCountCondition). Without show_signer_details in the index,
+  // SQLite fetches every matching row: the search's count took 298 ms instead
+  // of 28 ms at 100,000 signers. These replace the earlier indexes without it.
+  `DROP INDEX IF EXISTS idx_signers_public_kv`,
+  `DROP INDEX IF EXISTS idx_signers_public_occ`,
+  `DROP INDEX IF EXISTS idx_signers_public_name`,
+  // /api/kreisverband-stats and /api/state-stats (GROUP BY kreisverband, state).
+  `CREATE INDEX IF NOT EXISTS idx_signers_public_region
+     ON signers (verified, show_publicly, kreisverband, state, show_signer_details)`,
+  // /api/occupations (GROUP BY occupation).
+  `CREATE INDEX IF NOT EXISTS idx_signers_public_occupation
+     ON signers (verified, show_publicly, occupation, show_signer_details)`,
+  // /api/signer-functions (GROUP BY signer_function).
+  `CREATE INDEX IF NOT EXISTS idx_signers_public_function
+     ON signers (verified, show_publicly, signer_function, show_signer_details)`,
+  // /api/signers?search=: the LIKE scan can't seek, but an index-only scan
+  // over name and region replaces the row fetches.
+  `CREATE INDEX IF NOT EXISTS idx_signers_public_search
+     ON signers (verified, show_publicly, name, kreisverband, show_signer_details)`,
 ];
 
 // Default transactional templates seeded from the active letter config, plus

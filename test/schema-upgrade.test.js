@@ -83,3 +83,45 @@ test("production setup upgrades the pre-publishing schema to the current columns
     rmSync(dir, { recursive: true, force: true });
   }
 }, 30000);
+
+// The public reads of a letter that shows details only by choice
+// (server/db.js, publicRegionColumns and publicDetailCountCondition) read
+// show_signer_details. Without it in the index, SQLite fetched every row:
+// at 100,000 signers the search's count took 298 ms instead of 28 ms.
+test("the public search and counts read only their indexes", async () => {
+  const dir = mkdtempSync("/tmp/open-letter-public-plans-");
+  const path = join(dir, "fresh.db");
+  try {
+    const child = Bun.spawnSync([process.execPath, "db/setup.js"], {
+      env: { ...process.env, DATABASE_PATH: path },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    expect(child.exitCode, child.stderr.toString()).toBe(0);
+    const connection = await openEncrypted(path);
+    const region =
+      "CASE WHEN s.show_signer_details = 1 THEN s.kreisverband ELSE '' END";
+    const reads = [
+      `SELECT COUNT(*) FROM signers s WHERE s.verified = 1 AND s.show_publicly = 1
+         AND (lower(s.name) LIKE 'x' OR lower(${region}) LIKE 'x')`,
+      `SELECT occupation, COUNT(*) FROM signers WHERE verified = 1 AND occupation != ''
+         AND show_publicly = 1 AND show_signer_details = 1 GROUP BY occupation`,
+      `SELECT signer_function, COUNT(*) FROM signers WHERE verified = 1 AND show_publicly = 1
+         AND signer_function != '' AND show_signer_details = 1 GROUP BY signer_function`,
+      `SELECT kreisverband, state, COUNT(*) FROM signers WHERE verified = 1
+         AND show_publicly = 1 AND show_signer_details = 1 GROUP BY 1, 2`,
+    ];
+    try {
+      for (const sql of reads) {
+        const plan = await connection.query(`EXPLAIN QUERY PLAN ${sql}`).all();
+        expect(plan.map((r) => r.detail).join(" "), sql).toContain(
+          "COVERING INDEX",
+        );
+      }
+    } finally {
+      await connection.close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 30000);

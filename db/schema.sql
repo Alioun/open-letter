@@ -100,25 +100,13 @@ CREATE TABLE IF NOT EXISTS first_signer_pins (
 --
 -- Keep these aligned with the queries in server/db.js: if a public read starts
 -- reading another column, it needs to be in the matching index or the fetch
--- comes back.
+-- comes back. The indexes for the search and the counts by region, state,
+-- occupation and role also cover show_signer_details, an added column, so
+-- they live in ADDED_INDEXES in db/setup.js.
 
 -- /api/signers: count + the created_at-ordered page.
 CREATE INDEX IF NOT EXISTS idx_signers_public
   ON signers (verified, show_publicly, created_at);
-
--- /api/kreisverband-stats and /api/state-stats (GROUP BY kreisverband, state).
-CREATE INDEX IF NOT EXISTS idx_signers_public_kv
-  ON signers (verified, show_publicly, kreisverband, state);
-
--- /api/occupations (GROUP BY occupation).
-CREATE INDEX IF NOT EXISTS idx_signers_public_occ
-  ON signers (verified, show_publicly, occupation);
-
--- /api/signers?search=: the LIKE scan can't use an index to seek, but keeping
--- name and kreisverband in one makes it an index-only scan instead of 95k
--- row fetches.
-CREATE INDEX IF NOT EXISTS idx_signers_public_name
-  ON signers (verified, show_publicly, name, kreisverband);
 
 CREATE INDEX IF NOT EXISTS idx_signers_created
   ON signers (created_at DESC);
