@@ -1,0 +1,1714 @@
+{
+  "environment": {
+    "project": "openletter-perf-1796356149100-3365652",
+    "date": "2026-12-04T03:49:26.851Z",
+    "profile": false,
+    "cpus": [
+      {
+        "times": {
+          "user": 32334200,
+          "nice": 20,
+          "sys": 8489270,
+          "idle": 11567180,
+          "irq": 0
+        },
+        "model": "Intel(R) Celeron(R) N5105 @ 2.00GHz",
+        "speed": 0
+      },
+      {
+        "times": {
+          "user": 32387610,
+          "nice": 0,
+          "sys": 8484350,
+          "idle": 11477010,
+          "irq": 0
+        },
+        "model": "Intel(R) Celeron(R) N5105 @ 2.00GHz",
+        "speed": 0
+      },
+      {
+        "times": {
+          "user": 32352390,
+          "nice": 0,
+          "sys": 8474130,
+          "idle": 11564550,
+          "irq": 0
+        },
+        "model": "Intel(R) Celeron(R) N5105 @ 2.00GHz",
+        "speed": 0
+      },
+      {
+        "times": {
+          "user": 32520700,
+          "nice": 0,
+          "sys": 8448570,
+          "idle": 11477890,
+          "irq": 0
+        },
+        "model": "Intel(R) Celeron(R) N5105 @ 2.00GHz",
+        "speed": 0
+      }
+    ],
+    "totalMemory": 16694194176,
+    "kernel": "7.0.0-44-generic",
+    "arch": "x64",
+    "dataset": 100000,
+    "tiers": [
+      "1:512m"
+    ],
+    "repeats": 3,
+    "hold": 60,
+    "tabs": 100,
+    "signupRate": 1,
+    "journal": "WAL",
+    "uptime": " 03:49:26 up 15:32,  1 user,  load average: 11.62, 11.37, 8.99\n",
+    "docker": "{\"Platform\":{\"Name\":\"\"},\"Version\":\"29.1.3\",\"ApiVersion\":\"1.52\",\"MinAPIVersion\":\"1.44\",\"Os\":\"linux\",\"Arch\":\"amd64\",\"Components\":[{\"Name\":\"Engine\",\"Version\":\"29.1.3\",\"Details\":{\"ApiVersion\":\"1.52\",\"Arch\":\"amd64\",\"BuildTime\":\"Wed Apr 29 16:40:20 2026\",\"Experimental\":\"false\",\"GitCommit\":\"29.1.3-0ubuntu4.1\",\"GoVersion\":\"go1.24.13\",\"KernelVersion\":\"7.0.0-44-generic\",\"MinAPIVersion\":\"1.44\",\"Os\":\"linux\"}},{\"Name\":\"containerd\",\"Version\":\"2.2.2\",\"Details\":{\"GitCommit\":\"\"}},{\"Name\":\"runc\",\"Version\":\"1.4.0-0ubuntu1\",\"Details\":{\"GitCommit\":\"\"}},{\"Name\":\"docker-init\",\"Version\":\"0.19.0\",\"Details\":{\"GitCommit\":\"\"}}],\"GitCommit\":\"29.1.3-0ubuntu4.1\",\"GoVersion\":\"go1.24.13\",\"KernelVersion\":\"7.0.0-44-generic\",\"BuildTime\":\"2026-04-29T16:40:20.000000000+00:00\"}\n",
+    "image": "\"sha256:b64cc9c4504c808e0722039daa20ea45e4fc78e31cf561bf57e15a7d58987af0\"\n",
+    "packages": {
+      "name": "diaetendeckel",
+      "private": true,
+      "license": "MIT",
+      "type": "module",
+      "scripts": {
+        "test": "bun test",
+        "dev": "bun scripts/dev.js",
+        "start": "NODE_ENV=production bun server/index.js",
+        "db:setup": "bun db/setup.js",
+        "db:seed": "bun db/seed.js",
+        "db:migrate": "bun db/migrate-pg-to-sqlite.js",
+        "db:restore": "bun db/restore-backup.js",
+        "honker:build": "bash scripts/build-honker.sh",
+        "og": "bun scripts/generate-og.js",
+        "verify:publishing": "bun test --timeout 30000 test/publications.test.js test/email-setup.test.js test/email-tls.test.js test/statistics.test.js",
+        "verify:app": "bun scripts/verify-publishing.js",
+        "verify:delivery": "bun scripts/verify-delivery.js",
+        "verify:migration": "bun scripts/verify-migration.js",
+        "format:publishing": "prettier --check config/publication.js config/css-policy.js config/faq.js server/publications.js server/email-setup.js server/frontend.js src/publishing src/ui.jsx",
+        "lint": "eslint server db config src scripts test"
+      },
+      "trustedDependencies": [
+        "@journeyapps/sqlcipher"
+      ],
+      "overrides": {
+        "undici": "^8.12.4",
+        "prosemirror-model": "1.25.13",
+        "fflate": "^0.8.3"
+      },
+      "dependencies": {
+        "@base-ui/react": "1.9.0",
+        "@codemirror/autocomplete": "^6.20.4",
+        "@codemirror/commands": "^6.11.1",
+        "@codemirror/lang-css": "^6.3.1",
+        "@codemirror/lint": "^6.9.7",
+        "@codemirror/state": "^6.7.6",
+        "@codemirror/view": "^6.43.15",
+        "@fontsource/inter": "^5.3.0",
+        "@fontsource/work-sans": "^5.3.0",
+        "@journeyapps/sqlcipher": "^6.0.0",
+        "@puckeditor/core": "0.24.0",
+        "@tiptap/core": "^3.33.0",
+        "@tiptap/extension-character-count": "^3.33.0",
+        "@tiptap/extension-link": "^3.33.0",
+        "@tiptap/extension-placeholder": "^3.33.0",
+        "@tiptap/extension-underline": "^3.33.0",
+        "@tiptap/pm": "^3.33.0",
+        "@tiptap/react": "^3.33.0",
+        "@tiptap/starter-kit": "^3.33.0",
+        "altcha": "3.7.0",
+        "altcha-lib": "2.10.0",
+        "analytik": "1.22.0",
+        "css-tree": "^3.2.1",
+        "date-fns": "^4.4.0",
+        "hono": "^4.13.17",
+        "jose": "^6.2.16",
+        "juice": "^12.2.1",
+        "nodemailer": "^10.4.0",
+        "postgres": "^4.1.0",
+        "react": "^19.3.1",
+        "react-day-picker": "^10.0.2",
+        "react-dom": "^19.3.1",
+        "sanitize-html": "^2.18.1",
+        "satori": "^0.63.2",
+        "sharp": "^0.35.5",
+        "tldts": "^7.6.4"
+      },
+      "devDependencies": {
+        "eslint": "^10.14.0",
+        "globals": "^17.14.0",
+        "happy-dom": "^21.0.4",
+        "prettier": "^3.9.10",
+        "puppeteer": "^25.16.0"
+      },
+      "packageManager": "bun@1.4.4"
+    }
+  },
+  "configurations": [
+    {
+      "tier": "1:512m",
+      "runs": 3,
+      "passed": 0,
+      "measured": 3,
+      "startupMs": {
+        "median": 7842,
+        "min": 7770,
+        "max": 8648
+      },
+      "memoryPeakMiB": {
+        "median": 259.2,
+        "min": 154.4,
+        "max": 264.8
+      },
+      "appCpuPeak": {
+        "median": 105.45,
+        "min": 104.35,
+        "max": 137.82
+      },
+      "appCpuMean": {
+        "median": 36.79741150198934,
+        "min": 36.12561244390886,
+        "max": 37.28027358277011
+      },
+      "cpuThrottledMs": {
+        "median": 157.18,
+        "min": 77.824,
+        "max": 235.152
+      },
+      "memoryChargedPeakMiB": {
+        "median": 264.203125,
+        "min": 261.21484375,
+        "max": 268.4921875
+      },
+      "generatorCpuPeak": {
+        "median": 11.76,
+        "min": 11.53,
+        "max": 12.3
+      },
+      "drainMs": {
+        "median": 2942,
+        "min": 2750,
+        "max": 2954
+      },
+      "p95": {
+        "visitors": {
+          "median": 99.28178754999993,
+          "min": 95.41672,
+          "max": 107.1330865
+        },
+        "signatures": {
+          "median": 554.679126,
+          "min": 459.0027402,
+          "max": 698.836547
+        },
+        "searches": {
+          "median": 641.0512987499995,
+          "min": 593.5463836,
+          "max": 712.4414493999993
+        },
+        "admin": {
+          "median": 1392.6805531999998,
+          "min": 1016.0454522999997,
+          "max": 1811.7513369999995
+        },
+        "botChallenge": {
+          "median": 574.796508,
+          "min": 453.422281,
+          "max": 825.6385196999998
+        }
+      },
+      "requests": 6416,
+      "failedRequests": 0,
+      "droppedIterations": 0,
+      "signatures": 182,
+      "mailAccepted": 212,
+      "pageviews": 182,
+      "expectedPageviews": 182
+    }
+  ],
+  "measurements": [
+    {
+      "name": "current-n100000-cpu1-mem512m-r1",
+      "cpu": 1,
+      "memory": "512m",
+      "repetition": 1,
+      "started": "2026-12-04T03:50:45.781Z",
+      "hostUptimeBefore": "03:50:45 up 15:33,  1 user,  load average: 8.47, 10.54, 8.90",
+      "limits": {
+        "nanoCpus": 1000000000,
+        "memory": 536870912,
+        "swap": 536870912
+      },
+      "startupMs": 7770,
+      "startupResources": "{\"BlockIO\":\"36.9kB / 1.41MB\",\"CPUPerc\":\"0.87%\",\"Container\":\"5008146fcbc4977281f3df1bdeaec13b5fd1020718c10584485db53b1916da15\",\"ID\":\"5008146fcbc4\",\"MemPerc\":\"21.28%\",\"MemUsage\":\"108.9MiB / 512MiB\",\"Name\":\"openletter-perf-1796356149100-3365652-app-1\",\"NetIO\":\"1.54kB / 1.34kB\",\"PIDs\":\"14\"}",
+      "smtpVerified": true,
+      "pow": {
+        "cost": 5000,
+        "solveMs": 52584
+      },
+      "cpuBefore": "usage_usec 8843479\nuser_usec 7841846\nsystem_usec 1001632\nnice_usec 0\ncore_sched.force_idle_usec 0\nnr_periods 291\nnr_throttled 28\nthrottled_usec 1323862\nnr_bursts 0\nburst_usec 0\n",
+      "loadMs": 61846,
+      "k6Exit": 99,
+      "cpuAfter": "usage_usec 31899837\nuser_usec 28564389\nsystem_usec 3335447\nnice_usec 0\ncore_sched.force_idle_usec 0\nnr_periods 900\nnr_throttled 55\nthrottled_usec 1401686\nnr_bursts 0\nburst_usec 0\n",
+      "endLoadResources": "{\"BlockIO\":\"45.1kB / 18.4MB\",\"CPUPerc\":\"0.76%\",\"Container\":\"5008146fcbc4977281f3df1bdeaec13b5fd1020718c10584485db53b1916da15\",\"ID\":\"5008146fcbc4\",\"MemPerc\":\"28.18%\",\"MemUsage\":\"144.3MiB / 512MiB\",\"Name\":\"openletter-perf-1796356149100-3365652-app-1\",\"NetIO\":\"1.5MB / 71.1MB\",\"PIDs\":\"8\"}",
+      "expectedPageviews": 60,
+      "drainMs": 2942,
+      "work": {
+        "signers": 100061,
+        "newSigners": 61,
+        "heldSigners": 0,
+        "signupLog": [
+          {
+            "event": "mailed",
+            "reason": null,
+            "n": 61
+          }
+        ],
+        "pending": 0,
+        "dead": 0,
+        "attempts": [
+          {
+            "status": "delivered",
+            "n": 71
+          }
+        ],
+        "campaigns": [
+          {
+            "id": 1,
+            "status": "sent",
+            "sent_count": 10,
+            "recipient_count": 10
+          }
+        ],
+        "recipients": [
+          2,
+          3,
+          5,
+          8,
+          9,
+          10,
+          12,
+          15,
+          16,
+          18
+        ],
+        "templateId": 5,
+        "databaseBytes": 59797504
+      },
+      "mailpitMessages": 71,
+      "accepted": 61,
+      "state": {
+        "oom": false,
+        "running": true,
+        "restarts": 0
+      },
+      "memoryPeakBytes": 277037056,
+      "memoryEvents": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0",
+      "statistics": {
+        "mode": "builtin",
+        "revision": 2,
+        "series": [
+          {
+            "ts": 1793836800000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1793923200000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794009600000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794096000000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794182400000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794268800000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794355200000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794441600000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794528000000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794614400000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794700800000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794787200000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794873600000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794960000000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795046400000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795132800000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795219200000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795305600000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795392000000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795478400000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795564800000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795651200000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795737600000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795824000000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795910400000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795996800000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1796083200000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1796169600000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1796256000000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1796342400000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 60,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          }
+        ],
+        "pages": [
+          {
+            "key": "/",
+            "pageviews": 60,
+            "revenue": 0,
+            "orders": 0,
+            "conversionRate": null
+          }
+        ],
+        "referrers": [
+          {
+            "key": "",
+            "pageviews": 60,
+            "revenue": 0,
+            "orders": 0,
+            "conversionRate": null
+          }
+        ],
+        "from": 1793836800000,
+        "to": 1796356380327,
+        "timeZone": "UTC"
+      },
+      "pageviews": 60,
+      "passed": false,
+      "error": "k6 thresholds or execution failed\n\n99 !== 0\n",
+      "finalState": {
+        "oom": false,
+        "exit": 0,
+        "running": true
+      },
+      "hostUptimeAfter": "03:53:00 up 15:36,  1 user,  load average: 5.98, 8.99, 8.56",
+      "appCpuPeak": 137.82,
+      "appMemoryPeakMiB": 154.4,
+      "generatorCpuPeak": 11.76,
+      "generatorMemoryPeakMiB": 130,
+      "memoryChargedPeakMiB": 264.203125,
+      "appCpuMean": 37.28027358277011,
+      "cpuThrottledMs": 77.824,
+      "p95": {
+        "visitors": 107.1330865,
+        "searches": 641.0512987499995,
+        "admin": 1016.0454522999997,
+        "signatures": 554.679126,
+        "botChallenge": 574.796508
+      },
+      "requests": 2116,
+      "failedRequests": 0,
+      "checksFailed": 0,
+      "droppedIterations": 0,
+      "failedThresholds": [
+        "http_req_duration{scenario:admin}: p(95)<1000"
+      ]
+    },
+    {
+      "name": "current-n100000-cpu1-mem512m-r2",
+      "cpu": 1,
+      "memory": "512m",
+      "repetition": 2,
+      "started": "2026-12-04T03:53:00.616Z",
+      "hostUptimeBefore": "03:53:00 up 15:36,  1 user,  load average: 5.98, 8.99, 8.56",
+      "limits": {
+        "nanoCpus": 1000000000,
+        "memory": 536870912,
+        "swap": 536870912
+      },
+      "startupMs": 7842,
+      "startupResources": "{\"BlockIO\":\"0B / 1.41MB\",\"CPUPerc\":\"0.62%\",\"Container\":\"21c47dfb9ea740fc87bee88d4c2c236586724153867f7486de868bf82ace702a\",\"ID\":\"21c47dfb9ea7\",\"MemPerc\":\"21.38%\",\"MemUsage\":\"109.4MiB / 512MiB\",\"Name\":\"openletter-perf-1796356149100-3365652-app-1\",\"NetIO\":\"1.58kB / 1.34kB\",\"PIDs\":\"13\"}",
+      "smtpVerified": true,
+      "pow": {
+        "cost": 5000,
+        "solveMs": 44968
+      },
+      "cpuBefore": "usage_usec 7984509\nuser_usec 7078216\nsystem_usec 906293\nnice_usec 0\ncore_sched.force_idle_usec 0\nnr_periods 266\nnr_throttled 36\nthrottled_usec 1968690\nnr_bursts 0\nburst_usec 0\n",
+      "loadMs": 63067,
+      "k6Exit": 99,
+      "cpuAfter": "usage_usec 30767849\nuser_usec 27319480\nsystem_usec 3448369\nnice_usec 0\ncore_sched.force_idle_usec 0\nnr_periods 884\nnr_throttled 100\nthrottled_usec 2203842\nnr_bursts 0\nburst_usec 0\n",
+      "endLoadResources": "{\"BlockIO\":\"50.1MB / 18.4MB\",\"CPUPerc\":\"0.97%\",\"Container\":\"21c47dfb9ea740fc87bee88d4c2c236586724153867f7486de868bf82ace702a\",\"ID\":\"21c47dfb9ea7\",\"MemPerc\":\"29.94%\",\"MemUsage\":\"153.3MiB / 512MiB\",\"Name\":\"openletter-perf-1796356149100-3365652-app-1\",\"NetIO\":\"1.52MB / 72.3MB\",\"PIDs\":\"8\"}",
+      "expectedPageviews": 61,
+      "drainMs": 2750,
+      "work": {
+        "signers": 100061,
+        "newSigners": 61,
+        "heldSigners": 0,
+        "signupLog": [
+          {
+            "event": "mailed",
+            "reason": null,
+            "n": 61
+          }
+        ],
+        "pending": 0,
+        "dead": 0,
+        "attempts": [
+          {
+            "status": "delivered",
+            "n": 71
+          }
+        ],
+        "campaigns": [
+          {
+            "id": 1,
+            "status": "sent",
+            "sent_count": 10,
+            "recipient_count": 10
+          }
+        ],
+        "recipients": [
+          2,
+          3,
+          5,
+          8,
+          9,
+          10,
+          12,
+          15,
+          16,
+          18
+        ],
+        "templateId": 5,
+        "databaseBytes": 59793408
+      },
+      "mailpitMessages": 71,
+      "accepted": 61,
+      "state": {
+        "oom": false,
+        "running": true,
+        "restarts": 0
+      },
+      "memoryPeakBytes": 273903616,
+      "memoryEvents": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0",
+      "statistics": {
+        "mode": "builtin",
+        "revision": 2,
+        "series": [
+          {
+            "ts": 1793836800000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1793923200000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794009600000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794096000000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794182400000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794268800000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794355200000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794441600000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794528000000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794614400000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794700800000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794787200000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794873600000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794960000000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795046400000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795132800000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795219200000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795305600000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795392000000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795478400000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795564800000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795651200000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795737600000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795824000000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795910400000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795996800000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1796083200000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1796169600000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1796256000000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1796342400000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 61,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          }
+        ],
+        "pages": [
+          {
+            "key": "/",
+            "pageviews": 61,
+            "revenue": 0,
+            "orders": 0,
+            "conversionRate": null
+          }
+        ],
+        "referrers": [
+          {
+            "key": "",
+            "pageviews": 61,
+            "revenue": 0,
+            "orders": 0,
+            "conversionRate": null
+          }
+        ],
+        "from": 1793836800000,
+        "to": 1796356508128,
+        "timeZone": "UTC"
+      },
+      "pageviews": 61,
+      "passed": false,
+      "error": "k6 thresholds or execution failed\n\n99 !== 0\n",
+      "finalState": {
+        "oom": false,
+        "exit": 0,
+        "running": true
+      },
+      "hostUptimeAfter": "03:55:08 up 15:38,  1 user,  load average: 5.05, 7.90, 8.24",
+      "appCpuPeak": 104.35,
+      "appMemoryPeakMiB": 259.2,
+      "generatorCpuPeak": 12.3,
+      "generatorMemoryPeakMiB": 124.3,
+      "memoryChargedPeakMiB": 261.21484375,
+      "appCpuMean": 36.12561244390886,
+      "cpuThrottledMs": 235.152,
+      "p95": {
+        "visitors": 99.28178754999993,
+        "searches": 712.4414493999993,
+        "admin": 1811.7513369999995,
+        "signatures": 698.836547,
+        "botChallenge": 453.422281
+      },
+      "requests": 2148,
+      "failedRequests": 0,
+      "checksFailed": 0,
+      "droppedIterations": 0,
+      "failedThresholds": [
+        "http_req_duration{scenario:admin}: p(95)<1000"
+      ]
+    },
+    {
+      "name": "current-n100000-cpu1-mem512m-r3",
+      "cpu": 1,
+      "memory": "512m",
+      "repetition": 3,
+      "started": "2026-12-04T03:55:08.331Z",
+      "hostUptimeBefore": "03:55:08 up 15:38,  1 user,  load average: 5.05, 7.90, 8.24",
+      "limits": {
+        "nanoCpus": 1000000000,
+        "memory": 536870912,
+        "swap": 536870912
+      },
+      "startupMs": 8648,
+      "startupResources": "{\"BlockIO\":\"279kB / 1.41MB\",\"CPUPerc\":\"1.04%\",\"Container\":\"cf4a141c60d66be9ee38112ffab87b93d4b80224a1e43b919647bd1bd4d7a70a\",\"ID\":\"cf4a141c60d6\",\"MemPerc\":\"21.30%\",\"MemUsage\":\"109.1MiB / 512MiB\",\"Name\":\"openletter-perf-1796356149100-3365652-app-1\",\"NetIO\":\"1.54kB / 1.34kB\",\"PIDs\":\"13\"}",
+      "smtpVerified": true,
+      "pow": {
+        "cost": 5000,
+        "solveMs": 63948
+      },
+      "cpuBefore": "usage_usec 8414408\nuser_usec 7445171\nsystem_usec 969236\nnice_usec 0\ncore_sched.force_idle_usec 0\nnr_periods 427\nnr_throttled 28\nthrottled_usec 1510516\nnr_bursts 0\nburst_usec 0\n",
+      "loadMs": 63589,
+      "k6Exit": 99,
+      "cpuAfter": "usage_usec 31813514\nuser_usec 28449464\nsystem_usec 3364050\nnice_usec 0\ncore_sched.force_idle_usec 0\nnr_periods 1049\nnr_throttled 74\nthrottled_usec 1667696\nnr_bursts 0\nburst_usec 0\n",
+      "endLoadResources": "{\"BlockIO\":\"283kB / 18.1MB\",\"CPUPerc\":\"0.76%\",\"Container\":\"cf4a141c60d66be9ee38112ffab87b93d4b80224a1e43b919647bd1bd4d7a70a\",\"ID\":\"cf4a141c60d6\",\"MemPerc\":\"27.40%\",\"MemUsage\":\"140.3MiB / 512MiB\",\"Name\":\"openletter-perf-1796356149100-3365652-app-1\",\"NetIO\":\"1.51MB / 72.3MB\",\"PIDs\":\"8\"}",
+      "expectedPageviews": 61,
+      "drainMs": 2954,
+      "work": {
+        "signers": 100060,
+        "newSigners": 60,
+        "heldSigners": 0,
+        "signupLog": [
+          {
+            "event": "mailed",
+            "reason": null,
+            "n": 60
+          }
+        ],
+        "pending": 0,
+        "dead": 0,
+        "attempts": [
+          {
+            "status": "delivered",
+            "n": 70
+          }
+        ],
+        "campaigns": [
+          {
+            "id": 1,
+            "status": "sent",
+            "sent_count": 10,
+            "recipient_count": 10
+          }
+        ],
+        "recipients": [
+          2,
+          3,
+          5,
+          8,
+          9,
+          10,
+          12,
+          15,
+          16,
+          18
+        ],
+        "templateId": 5,
+        "databaseBytes": 59793408
+      },
+      "mailpitMessages": 70,
+      "accepted": 60,
+      "state": {
+        "oom": false,
+        "running": true,
+        "restarts": 0
+      },
+      "memoryPeakBytes": 281534464,
+      "memoryEvents": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\nsock_throttled 0",
+      "statistics": {
+        "mode": "builtin",
+        "revision": 2,
+        "series": [
+          {
+            "ts": 1793836800000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1793923200000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794009600000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794096000000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794182400000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794268800000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794355200000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794441600000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794528000000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794614400000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794700800000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794787200000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794873600000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1794960000000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795046400000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795132800000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795219200000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795305600000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795392000000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795478400000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795564800000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795651200000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795737600000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795824000000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795910400000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1795996800000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1796083200000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1796169600000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1796256000000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 0,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          },
+          {
+            "ts": 1796342400000,
+            "visitors": 0,
+            "sessions": 0,
+            "pageviews": 61,
+            "revenue": 0,
+            "orders": 0,
+            "bounceRate": 0,
+            "avgDurationMs": 0,
+            "conversionRate": 0,
+            "revenuePerVisitor": 0
+          }
+        ],
+        "pages": [
+          {
+            "key": "/",
+            "pageviews": 61,
+            "revenue": 0,
+            "orders": 0,
+            "conversionRate": null
+          }
+        ],
+        "referrers": [
+          {
+            "key": "",
+            "pageviews": 61,
+            "revenue": 0,
+            "orders": 0,
+            "conversionRate": null
+          }
+        ],
+        "from": 1793836800000,
+        "to": 1796356657584,
+        "timeZone": "UTC"
+      },
+      "pageviews": 61,
+      "passed": false,
+      "error": "k6 thresholds or execution failed\n\n99 !== 0\n",
+      "finalState": {
+        "oom": false,
+        "exit": 0,
+        "running": true
+      },
+      "hostUptimeAfter": "03:57:37 up 15:40,  1 user,  load average: 8.25, 8.36, 8.38",
+      "appCpuPeak": 105.45,
+      "appMemoryPeakMiB": 264.8,
+      "generatorCpuPeak": 11.53,
+      "generatorMemoryPeakMiB": 129.2,
+      "memoryChargedPeakMiB": 268.4921875,
+      "appCpuMean": 36.79741150198934,
+      "cpuThrottledMs": 157.18,
+      "p95": {
+        "visitors": 95.41672,
+        "searches": 593.5463836,
+        "admin": 1392.6805531999998,
+        "signatures": 459.0027402,
+        "botChallenge": 825.6385196999998
+      },
+      "requests": 2152,
+      "failedRequests": 0,
+      "checksFailed": 0,
+      "droppedIterations": 0,
+      "failedThresholds": [
+        "http_req_duration{scenario:admin}: p(95)<1000"
+      ]
+    }
+  ]
+}

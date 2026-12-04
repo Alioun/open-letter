@@ -32,6 +32,10 @@ The measured runs served 11,696 requests with 0 HTTP failures and 0 dropped iter
 
 The highest cgroup memory charge was 266.4 MiB. The highest sampled Docker working set was 161.3 MiB. Queue drain after traffic lasted 2.3 to 4.0 seconds.
 
+### Bot check
+
+The sign-up bot check and abuse guard add a challenge request, a used-answer record and a sign-up log entry to each sign-up. The [December comparison](../loadtest/results/2026-12-04-guest-server/NOTES.md) ran this workload at 1:512m on a 4-core Celeron N5105, three runs each, before and after that work. Admin p95 missed its one-second limit in one of three runs before and in all three after, at 1.0 to 1.8 seconds. Every other check passed after. Mean app CPU rose from 33 to 37 percent of one core. That host is much slower per core than the Ryzen above, so measure on the intended server before relying on the admin target.
+
 ### Memory
 
 The final one-CPU comparison recorded 4 startup OOM failures at 256 MiB. Surviving repetitions do not establish reliable startup at that limit.

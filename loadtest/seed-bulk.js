@@ -1,7 +1,11 @@
 // Bulk seeder for load tests: inserts N signers into the (encrypted) database in
 // batched transactions. ~95% verified, ~70% newsletter, Kreisverbände taken from
 // the local KV→state map with `state` pre-filled so the Nominatim worker has
-// nothing to backfill (no external calls during a run).
+// nothing to backfill (no external calls during a run). Every signer records
+// the details choice the form asks for (features.publicSignerDetails), about
+// half of them with their details shown. Without it the public search finds no
+// one by region and falls back to its fuzzy scan, and the public counts cover
+// no one.
 //
 //   bun loadtest/seed-bulk.js 100000
 //
@@ -39,7 +43,7 @@ await db.run(await Bun.file(new URL("../db/schema.sql", import.meta.url)).text()
 
 const start = Date.now();
 const spanMs = 60 * 24 * 60 * 60 * 1000; // spread over the last 60 days
-const cols = 8;
+const cols = 9;
 const runId = Date.now().toString(36);
 
 for (let done = 0; done < N; done += BATCH) {
@@ -63,12 +67,13 @@ for (let done = 0; done < N; done += BATCH) {
       newsletter,
       verified,
       created,
+      Math.random() < 0.5 ? 1 : 0,
     );
   }
   await db.transaction(() =>
     db
       .query(
-        `INSERT INTO signers (name, email, kreisverband, state, occupation, newsletter, verified, created_at)
+        `INSERT INTO signers (name, email, kreisverband, state, occupation, newsletter, verified, created_at, show_signer_details)
          VALUES ${values.join(",")}`,
       )
       .run(...params),
