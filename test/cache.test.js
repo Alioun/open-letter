@@ -191,6 +191,22 @@ test("CTE writes and parameterless writes invalidate cached public reads", async
   expect((await q.getStats()).total).toBe(0);
 });
 
+test("a sign-up's log entry and provider feedback keep cached public reads", async () => {
+  const { db } = await import("../db/connection.js");
+  const { recordSignupEvent } = await import("../db/signup-log.js");
+  await addVerifiedSigner();
+  expect((await q.getStats()).total).toBe(1);
+  const size = cacheSize();
+  await recordSignupEvent(db, { event: "mailed", domain: "example.org" });
+  await db
+    .query(
+      `INSERT INTO feedback_events /* public-neutral */
+         (event_id, provider, kind, at) VALUES (?, ?, ?, ?)`,
+    )
+    .run("evt-1", "resend", "bounce", new Date().toISOString());
+  expect(cacheSize()).toBe(size);
+});
+
 test("a neutral marker cannot suppress invalidation for a public consent write", async () => {
   const { db } = await import("../db/connection.js");
   await addVerifiedSigner({ show_publicly: 1 });
