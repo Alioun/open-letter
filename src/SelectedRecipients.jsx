@@ -98,8 +98,7 @@ export default function SelectedRecipients({
             Auswahl aufheben
           </Button>
           <p>
-            Hier stehen alle ausgewählten Personen, auch die außerhalb des
-            aktuellen Filters. Du kannst sie einzeln entfernen.
+            Die Auswahl umfasst auch Personen außerhalb des aktuellen Filters.
           </p>
           {data?.unavailable > 0 && (
             <Notice

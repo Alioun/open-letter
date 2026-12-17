@@ -55,18 +55,16 @@ export default function AdminLogin({ onLogin, expired = false, notice }) {
     <form className="admin-card admin-login" onSubmit={login}>
       <div className="admin-wordmark admin-login-brand">Verwaltung</div>
       {expired ? (
-        <Dialog.Title>Anmeldung erneuern</Dialog.Title>
+        <>
+          <Dialog.Title>Anmeldung erneuern</Dialog.Title>
+          <Dialog.Description>
+            Deine Sitzung ist abgelaufen. Deine Eingaben bleiben in diesem Tab
+            erhalten. Fehlgeschlagene Aktionen musst du nach der Anmeldung
+            selbst erneut starten.
+          </Dialog.Description>
+        </>
       ) : (
         <h1>Anmelden</h1>
-      )}
-      {expired ? (
-        <Dialog.Description>
-          Deine Sitzung ist abgelaufen. Melde dich erneut an. Deine Eingaben
-          bleiben in diesem Tab erhalten. Fehlgeschlagene Aktionen musst du
-          danach selbst erneut starten.
-        </Dialog.Description>
-      ) : (
-        <p>Melde dich mit dem Verwaltungspasswort an.</p>
       )}
       {notice && <Notice tone="success">{notice}</Notice>}
       <div className="field">

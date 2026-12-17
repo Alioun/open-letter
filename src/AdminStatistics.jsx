@@ -64,14 +64,9 @@ export default function AdminStatistics({ api, onDirtyChange }) {
       className="admin-card admin-statistics"
       aria-labelledby="statistics-heading"
     >
-      <span className="admin-eyebrow">Reichweite</span>
       <h2 id="statistics-heading" tabIndex={-1}>
         Besuchsstatistik
       </h2>
-      <p>
-        Seitenaufrufe und geschätzte Besucher pro Tag für die letzten 30 Tage.
-        Die Zahlen zählen Besuche, keine Unterschriften.
-      </p>
       <div className="admin-actions">
         {data && (
           <>

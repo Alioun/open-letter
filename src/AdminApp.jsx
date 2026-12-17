@@ -2995,10 +2995,9 @@ export default function AdminApp() {
             )}
 
             <div className="admin-card">
-              <h2 className="admin-card-title">Testnachrichten</h2>
+              <h2 className="admin-card-title">Zoom-E-Mails testen</h2>
               <p className="admin-muted">
-                Sende die ausgewählte Zoom-E-Mail an eine Testadresse. Die
-                angemeldeten Personen erhalten diesen Test nicht.
+                Nur die Testadresse erhält die E-Mail.
               </p>
               {noCampaignMail && (
                 <p className="admin-muted">

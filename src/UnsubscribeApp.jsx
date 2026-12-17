@@ -242,7 +242,9 @@ export default function UnsubscribeApp() {
                 <p className="lead" role="status" aria-live="polite">
                   {result}
                 </p>
-                <p>{cfg.ui.settings.thanks}</p>
+                {!d && cfg.ui.settings.thanks && (
+                  <p>{cfg.ui.settings.thanks}</p>
+                )}
               </>
             )}
 
@@ -261,7 +263,9 @@ export default function UnsubscribeApp() {
                 {d.editable !== false && (d.hasSigner || d.hasZoom) && (
                   <form onSubmit={save} noValidate>
                     <h2>{cfg.ui.settings.detailsHeading}</h2>
-                    <p className="sub2">{cfg.ui.settings.detailsIntro}</p>
+                    {cfg.ui.settings.detailsIntro && (
+                      <p className="sub2">{cfg.ui.settings.detailsIntro}</p>
+                    )}
 
                     {saveError && (
                       <div className="err" role="alert">
@@ -497,7 +501,7 @@ export default function UnsubscribeApp() {
 
                 <div className="divider" />
 
-                <p>{cfg.ui.settings.chooseUnsubscribe}</p>
+                {hasBoth && <p>{cfg.ui.settings.chooseUnsubscribe}</p>}
 
                 <div className="button-group">
                   {hasBoth && (

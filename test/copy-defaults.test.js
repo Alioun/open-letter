@@ -30,6 +30,9 @@ const EARLIER = {
     "Du musst nichts weiter tun. Die E-Mail kommt automatisch, sobald der Versand wieder läuft, und der Link ist ab dann {hours} Stunden gültig.",
   // Earlier versions gave a letter with one language the German table.
   "ui.list.statTotal": "Gesamt verifiziert",
+  "ui.successModal.heading": "Solidarisch dabei.",
+  "ui.deletedModal.heading": "Erledigt.",
+  "ui.settings.detailsIntro": "Hier kannst du deine Daten jederzeit anpassen.",
   "ui.successModal.body":
     "Deine Unterschrift ist jetzt Teil des offenen Briefes. Teile ihn mit deinem Kreisverband. Wir wollen vor dem nächsten Parteitag bei {goal} stehen.",
 };
@@ -43,10 +46,14 @@ const CURRENT = {
   "ui.emailModal.delayedHint":
     "There's nothing else to do. The email arrives automatically once delivery works again, and the link is valid for {hours} hours from then. If it can't be sent within {waitHours} hours, your signature expires. Please sign again then.",
   "ui.list.statTotal": "Verified total",
+  "ui.successModal.heading": "",
+  "ui.deletedModal.heading": "",
+  "ui.settings.detailsIntro": "",
   "ui.successModal.body":
     "Your signature is now part of the open letter. Share it with people who should sign it too. Together we want to reach {goal} signatures.",
 };
 const EDITED = {
+  "ui.settings.thanks": "Thanks for supporting our letter.",
   "ui.signForm.badge": "Add your name",
   "sign.formTitle": "Sign today",
 };

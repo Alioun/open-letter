@@ -31,7 +31,7 @@ export default function ZoomMailingRecovery({
       <EmailFailure title={label} failure={failure} />
       <p>
         Prüfe die E-Mail-Einstellungen und sende die betroffene Nachricht unter
-        "Testnachrichten" als Test. Der automatische Versand bleibt danach
+        „Zoom-E-Mails testen“ als Test. Der automatische Versand bleibt danach
         angehalten. Gib die Supportangaben an deinen technischen Betrieb. Er
         muss das Zustellprotokoll prüfen, bevor fehlende Nachrichten erneut
         gesendet werden.

@@ -106,8 +106,7 @@ function UnblockForm({ api, onUnblocked }) {
     <form className="signer-unblock" onSubmit={submit}>
       <h3 className="admin-card-title">Sperre aufheben</h3>
       <p className="admin-muted">
-        Für eine versehentlich gesperrte Adresse. Varianten wie name+zusatz@…
-        zählen als dieselbe Adresse.
+        Varianten wie name+zusatz@… zählen als dieselbe Adresse.
       </p>
       <div className="field">
         <label htmlFor={`${fieldId}-email`}>E-Mail-Adresse</label>
@@ -456,11 +455,10 @@ function Exports({ api }) {
   );
   return (
     <div className="signer-exports">
-      <h3 className="admin-card-title">Export</h3>
+      <h3 className="admin-card-title">CSV-Export</h3>
       <p className="admin-muted">
-        Als CSV-Datei für Excel und andere Tabellenprogramme. Die Dateien
-        enthalten keine E-Mail-Adressen; die Liste der Unterschriften nur, was
-        auch öffentlich auf der Website steht. Jeder Export wird im Protokoll
+        Die Dateien enthalten keine E-Mail-Adressen. Die Unterschriftenliste
+        enthält nur öffentlich sichtbare Angaben. Jeder Export wird im Protokoll
         vermerkt.
       </p>
       <div className="admin-actions">
@@ -792,9 +790,7 @@ export default function SignerManagement({
     <div className="admin-card">
       <h2 className="admin-card-title">Unterschriften prüfen</h2>
       <p className="admin-muted">
-        Alle bestätigten Unterschriften, neueste zuerst. Du kannst Angaben
-        korrigieren, eine Unterschrift aus der öffentlichen Liste nehmen, sie
-        löschen oder sie entfernen und ihre Adresse sperren.
+        Alle bestätigten Unterschriften, neueste zuerst.
       </p>
       <div className="signer-tools">
         <Collapsible.Root>

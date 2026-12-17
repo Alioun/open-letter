@@ -176,20 +176,20 @@ export const UI_DEFAULTS = {
     ok: "Verstanden",
     delayedTitle: "Unterschrift gespeichert",
     delayedSent:
-      "Danke, {name}. Deine Unterschrift ist gespeichert. Der E-Mail-Versand ist gerade eingeschränkt, deshalb kommt der Bestätigungslink etwas später an:",
+      "Danke, {name}. Der E-Mail-Versand ist gerade eingeschränkt. Der Bestätigungslink kommt etwas später an:",
     delayedHint:
       "Du musst nichts weiter tun. Die E-Mail kommt automatisch, sobald der Versand wieder läuft, und der Link ist ab dann {hours} Stunden gültig. Klappt der Versand nicht innerhalb von {waitHours} Stunden, verfällt deine Unterschrift. Trag dich dann bitte noch einmal ein.",
   },
   // After confirming.
   successModal: {
     title: "Unterschrift gezählt",
-    heading: "Solidarisch dabei.",
+    heading: "",
     body: "Deine Unterschrift ist jetzt Teil des offenen Briefes. Teile ihn mit Menschen, die ihn auch unterschreiben sollten. Gemeinsam wollen wir {goal} Unterschriften erreichen.",
     showMe: "Mich in der Liste zeigen",
   },
   deletedModal: {
     title: "Daten gelöscht",
-    heading: "Erledigt.",
+    heading: "",
     body: "Wir haben deine Unterschrift und alle damit verbundenen Daten unwiderruflich gelöscht.",
   },
   // Error texts users see. The server's public errors are here too.
@@ -234,11 +234,11 @@ export const UI_DEFAULTS = {
     connectionFailed: "Die Verbindung ist fehlgeschlagen.",
     useNewestLink: "Bitte nutze den neuesten Link aus einer unserer E-Mails.",
     retry: "Erneut versuchen",
-    thanks: "Danke für deine Rückmeldung.",
+    thanks: "",
     oldLink:
       "Wir haben dir seit mehr als {days} Tagen keine E-Mail mit diesem Link geschickt. Abmelden kannst du dich weiterhin. Um deine Angaben zu ändern oder deine Unterschrift zu löschen, nutze den Link aus einer neueren E-Mail oder das Löschformular in der Datenschutzerklärung.",
     detailsHeading: "Deine Angaben",
-    detailsIntro: "Hier kannst du deine Daten jederzeit anpassen.",
+    detailsIntro: "",
     saved: "Deine Angaben wurden aktualisiert.",
     nameLabel: "Name",
     optional: "optional",
@@ -482,19 +482,19 @@ const UI_EN = {
     ok: "Got it",
     delayedTitle: "Signature saved",
     delayedSent:
-      "Thank you, {name}. Your signature is saved. Email delivery is limited right now, so the confirmation link will arrive a little later at:",
+      "Thank you, {name}. Email delivery is limited right now, so the confirmation link will arrive a little later at:",
     delayedHint:
       "There's nothing else to do. The email arrives automatically once delivery works again, and the link is valid for {hours} hours from then. If it can't be sent within {waitHours} hours, your signature expires. Please sign again then.",
   },
   successModal: {
     title: "Signature counted",
-    heading: "You're in.",
+    heading: "",
     body: "Your signature is now part of the open letter. Share it with people who should sign it too. Together we want to reach {goal} signatures.",
     showMe: "Show me in the list",
   },
   deletedModal: {
     title: "Data deleted",
-    heading: "Done.",
+    heading: "",
     body: "Your signature and all data connected to it have been deleted for good.",
   },
   errors: {
@@ -533,11 +533,11 @@ const UI_EN = {
     connectionFailed: "The connection failed.",
     useNewestLink: "Please use the latest link from one of our emails.",
     retry: "Try again",
-    thanks: "Thanks for letting us know.",
+    thanks: "",
     oldLink:
       "We haven't sent you an email with this link in over {days} days. You can still unsubscribe. To change your details or delete your signature, use the link from a more recent email or the deletion form in the privacy policy.",
     detailsHeading: "Your details",
-    detailsIntro: "You can update your details here at any time.",
+    detailsIntro: "",
     saved: "Your details have been updated.",
     nameLabel: "Name",
     optional: "optional",
@@ -624,6 +624,15 @@ export const UI_TRANSLATIONS = { en: UI_EN };
 // add an entry when a default changes while such sites may still exist.
 export const PREVIOUS_UI_DEFAULTS = {
   de: {
+    "ui.successModal.heading": ["Solidarisch dabei."],
+    "ui.deletedModal.heading": ["Erledigt."],
+    "ui.settings.thanks": ["Danke für deine Rückmeldung."],
+    "ui.settings.detailsIntro": [
+      "Hier kannst du deine Daten jederzeit anpassen.",
+    ],
+    "ui.emailModal.delayedSent": [
+      "Danke, {name}. Deine Unterschrift ist gespeichert. Der E-Mail-Versand ist gerade eingeschränkt, deshalb kommt der Bestätigungslink etwas später an:",
+    ],
     "ui.successModal.body": [
       "Deine Unterschrift ist jetzt Teil des offenen Briefes. Teile ihn mit deinem Kreisverband. Wir wollen vor dem nächsten Parteitag bei {goal} stehen.",
     ],
@@ -635,6 +644,15 @@ export const PREVIOUS_UI_DEFAULTS = {
     ],
   },
   en: {
+    "ui.successModal.heading": ["You're in."],
+    "ui.deletedModal.heading": ["Done."],
+    "ui.settings.thanks": ["Thanks for letting us know."],
+    "ui.settings.detailsIntro": [
+      "You can update your details here at any time.",
+    ],
+    "ui.emailModal.delayedSent": [
+      "Thank you, {name}. Your signature is saved. Email delivery is limited right now, so the confirmation link will arrive a little later at:",
+    ],
     "ui.successModal.body": [
       "Your signature is now part of the open letter. Share it with your local branch - we want to reach {goal} before the next party congress.",
     ],

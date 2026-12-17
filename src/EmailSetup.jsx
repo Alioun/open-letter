@@ -584,11 +584,6 @@ export default function EmailSetup({
     : "noch keiner";
   const steps = (
     <>
-      <p className="email-intro">
-        Richte ein Postfach oder einen Versanddienst ein. In drei Schritten:
-        Zugangsdaten speichern, Testnachricht senden und ihren Empfang
-        bestätigen, dann den Versand freigeben.
-      </p>
       {!activeIdle && (
         <p role="status">
           {state.ready ? "Versand aktiv" : "Versand pausiert"} ·{" "}

@@ -12,6 +12,10 @@ const labels = {
   "hero.ctaSecondary": "Schaltfläche zum Brief",
   "ui.hero.reached": "Anzeige des erreichten Fortschritts",
   "ui.hero.updated": "Zeitpunkt der letzten Aktualisierung",
+  "ui.successModal.heading": "Zusatzzeile nach dem Bestätigen der Unterschrift",
+  "ui.deletedModal.heading": "Zusatzzeile nach dem Löschen der Daten",
+  "ui.settings.detailsIntro": "Hinweis vor den persönlichen Angaben",
+  "ui.settings.thanks": "Dank nach dem Abmelden oder Löschen",
   "ui.hero.successCtaFallback":
     "Standard-Schaltfläche zum Treffen auf der Erfolgsseite",
   "ui.hero.successAntragFallback":

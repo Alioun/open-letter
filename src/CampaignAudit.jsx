@@ -74,9 +74,9 @@ export default function CampaignAudit({ campaign, api }) {
           })}
         </ul>
         <p className="admin-muted">
-          Hier siehst du die gespeicherten Versandvorgaben. Die Vorlagen können
-          sich seit dem Versand geändert haben. Der Anbieter bestätigt die
-          Annahme der Nachrichten, nicht ihren Eingang im Postfach.
+          Die Vorlagen können sich seit dem Versand geändert haben. Der Anbieter
+          bestätigt die Annahme der Nachrichten, nicht ihren Eingang im
+          Postfach.
         </p>
         {campaign.audience === "selection" ? (
           open && <CampaignRecipients api={api} id={campaign.id} />

@@ -1721,7 +1721,9 @@ export default function App({
                     <polyline points="20 6 9 17 4 12"></polyline>
                   </svg>
                 </div>
-                <p className="success-title">{cfg.ui.successModal.heading}</p>
+                {cfg.ui.successModal.heading && (
+                  <p className="success-title">{cfg.ui.successModal.heading}</p>
+                )}
                 <p>
                   {fillText(cfg.ui.successModal.body, {
                     goal: ZIEL.toLocaleString(locale),
@@ -1789,7 +1791,9 @@ export default function App({
                     <polyline points="20 6 9 17 4 12"></polyline>
                   </svg>
                 </div>
-                <p className="success-title">{cfg.ui.deletedModal.heading}</p>
+                {cfg.ui.deletedModal.heading && (
+                  <p className="success-title">{cfg.ui.deletedModal.heading}</p>
+                )}
                 <p>{cfg.ui.deletedModal.body}</p>
                 <button
                   className="confirm-btn"

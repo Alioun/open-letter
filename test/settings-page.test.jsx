@@ -98,6 +98,22 @@ async function withDetailsLabel(label, run) {
   }
 }
 
+test("a single subscription needs no choice prompt", async () => {
+  await open(signer);
+  const page = document.body.textContent;
+  expect(page).not.toContain(cfg.ui.settings.chooseUnsubscribe);
+  expect(page).toContain(cfg.ui.settings.unsubscribeNewsletter);
+  expect(page).toContain(cfg.ui.settings.deleteIntro);
+});
+
+test("a signer with both subscriptions can choose which to cancel", async () => {
+  await open({ ...signer, hasZoom: true });
+  expect(document.body.textContent).toContain(
+    cfg.ui.settings.chooseUnsubscribe,
+  );
+  expect(document.body.textContent).toContain(cfg.ui.settings.unsubscribeAll);
+});
+
 test("a signer whose details can be public is asked about them in the letter's wording, and the answer is sent", async () => {
   await withDetailsLabel("Show my name with my post", async () => {
     await open({ ...signer, showSignerDetails: true });

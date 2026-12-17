@@ -46,8 +46,8 @@ const WORKSPACES = {
   ],
   copy: [
     "Texte",
-    "Alle öffentlichen Texte",
-    "Bearbeite die Texte und rechtlichen Hinweise der gewählten Sprache. Den Brief und die FAQ bearbeitest du im Layout.",
+    "Texte und rechtliche Hinweise der gewählten Sprache",
+    "Den Brief und die FAQ bearbeitest du im Layout.",
   ],
   emails: [
     "E-Mail-Vorlagen",
@@ -62,7 +62,7 @@ const WORKSPACES = {
   metadata: [
     "Suchmaschinen & Teilen",
     "So erscheint deine Website",
-    "Titel, Beschreibung und Vorschaubild werden aus deinen Inhalten erstellt. Hier kannst du eigene Angaben festlegen.",
+    "Titel, Beschreibung und Vorschaubild stammen standardmäßig aus deinen Inhalten.",
   ],
   css: [
     "CSS",
@@ -72,7 +72,7 @@ const WORKSPACES = {
   preview: [
     "Vorschau",
     "Vor der Veröffentlichung prüfen",
-    "Prüfe deine Website mit Beispieldaten in verschiedenen Sprachen und Bildschirmgrößen. Die Vorschau sendet keine Nachrichten und speichert keine Anmeldungen.",
+    "Die Vorschau nutzt Beispieldaten. Sie sendet keine Nachrichten und speichert keine Anmeldungen.",
   ],
 };
 const DESIGN_LABELS = {
